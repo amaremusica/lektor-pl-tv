@@ -93,7 +93,11 @@ function info(t){try{return t.getLanguageInfo?t.getLanguageInfo():{};}catch(e){r
 function lang(c){return String(c||'').split(/[-_.]/)[0].toLowerCase();}
 function hide(v){var s=document.getElementById('lektorPL-css');if(v&&!s){s=document.createElement('style');s.id='lektorPL-css';s.textContent='.caption-window,.ytp-caption-window-container{visibility:hidden!important}';document.head.appendChild(s);}else if(!v&&s)s.remove();}
 function capture(p,track,id,tl){var k=[id,track.languageCode,track.kind||'',tl||''].join('|'),t0=Date.now();var o={};for(var a in track)o[a]=track[a];delete o.translationLanguage;if(tl)o.translationLanguage=PL;p.setOption('captions','track',o);
- return new Promise(function(ok){(function look(){var c=caps[k];if(c&&(c.at>=t0||Date.now()-t0>4000))return ok(c);if(Date.now()-t0>9000)return ok(null);setTimeout(look,150);})();});}
+ return new Promise(function(ok){var raz=false;(function look(){var c=caps[k];if(!c&&!raz&&Date.now()-t0>4000){raz=true;p.setOption('captions','track',o);}if(c&&(c.at>=t0||Date.now()-t0>4000))return ok(c);if(Date.now()-t0>9000)return ok(null);setTimeout(look,150);})();});}
+// lista napisów; gdy odtwarzacz zwraca pustą (napisy automatyczne na telewizorze), bierzemy ją z opisu filmu
+function tracks(p){var l=[];try{l=p.getOption('captions','tracklist')||[];}catch(e){}if(l.length)return l;
+ try{l=p.getPlayerResponse().captions.playerCaptionsTracklistRenderer.captionTracks||[];}catch(e){l=[];}
+ return l.map(function(t){return{languageCode:t.languageCode,kind:t.kind||'',vss_id:t.vssId||''};});}
 function good(c){return c&&c.status===200&&c.body.length>50;}
 function stop(){if(run){run.stop();run=null;}voice=null;hide(false);}
 // --- jeden film
@@ -106,16 +110,19 @@ function begin(p,video,id,my){var before={};function mine(){return my===job&&on;
   send({sciezki:at.map(function(t){return info(t).id;}).slice(0,40),gra:cur&&info(cur).id});
   if(orig&&lang(info(orig).id)==='pl'){toast('Lektor: film jest po polsku');throw 0;}
   if(orig&&cur&&lang(info(cur).id)==='pl'&&p.setAudioTrack){p.setAudioTrack(orig);send({przelaczam:info(orig).id});}
-  S.orig=orig?lang(info(orig).id):'';if(p.loadModule)p.loadModule('captions');return wait(1500);
- }).then(function look(n){n=typeof n==='number'?n:0;if(!mine())throw 0;var tl=p.getOption('captions','tracklist')||[];if(tl.length||n>=6)return tl;return wait(1000).then(function(){return look(n+1);});
+  S.orig=orig?lang(info(orig).id):'';S.dub=at.some(function(t){return lang(info(t).id)==='pl';});if(p.loadModule)p.loadModule('captions');return wait(1500);
+ }).then(function look(n){n=typeof n==='number'?n:0;if(!mine())throw 0;var tl=tracks(p);if(tl.length||n>=6)return tl;return wait(1000).then(function(){return look(n+1);});
  }).then(function(tl){before=p.getOption('captions','track')||{};
-  var asr=tl.filter(function(t){return t.kind==='asr';})[0],src=S.orig||(asr&&lang(asr.languageCode))||'en';
+  var dub=S.dub,auto=tl.filter(function(t){return t.kind==='asr';});
+  // telewizor nic nie podał: próbujemy napisów automatycznych w ciemno
+  var wciemno=!tl.length;if(wciemno){send({napisy:'brak listy, próbuję automatycznych'});auto=(dub?['pl']:[]).concat(S.orig||'en').map(function(x){return{languageCode:x,kind:'asr'};});}
+  var asr=auto.filter(function(t){return lang(t.languageCode)===S.orig;})[0]||auto[0],src=S.orig||(asr&&lang(asr.languageCode))||'en';
   if(src==='pl'){toast('Lektor: film jest po polsku');throw 0;}
-  var pl=tl.filter(function(t){return lang(t.languageCode)==='pl'&&t.kind!=='asr';})[0],from=tl.filter(function(t){return lang(t.languageCode)===src&&t.kind!=='asr';})[0]||asr||tl[0];
-  if(!from&&!pl){toast('Lektor: film nie ma napisów');throw 0;}hide(true);
+  var pl=tl.filter(function(t){return lang(t.languageCode)==='pl'&&t.kind!=='asr';})[0]||auto.filter(function(t){return lang(t.languageCode)==='pl';})[0],from=tl.filter(function(t){return lang(t.languageCode)===src&&t.kind!=='asr';})[0]||asr||tl[0];
+  if(!from&&!pl){toast('Lektor: film nie ma napisów');throw 0;}hide(true);send({wybrane:pl?'pl '+(pl.kind||'gotowe'):lang(from.languageCode)+' '+(from.kind||'gotowe')+' -> pl'});
   if(pl)return capture(p,pl,id,'').then(function(c){if(good(c))return L.parse(c.body);if(!from)return null;return translated(from);});
   return translated(from);
-  function translated(tr){return capture(p,tr,id,'').then(function(o){var base=good(o)?L.parse(o.body):null;
+  function translated(tr){return capture(p,tr,id,'').then(function(o){if(wciemno&&!good(o))return null;var base=good(o)?L.parse(o.body):null;
    return (function again(n){if(!mine())throw 0;return capture(p,tr,id,'pl').then(function(c){if(!good(c)){send({blad:'tłumaczenie',status:c?c.status:'brak'});return n<1?wait(5000).then(function(){return capture(p,tr,id,'').then(function(){return again(n+1);});}):null;}
      var q=L.parse(c.body),left=base?L.untranslated(base,q):0;send({nieprzetlumaczone:Math.round(left*100)+'%',proba:n+1});
      if(left>0.02&&n<2)return wait(4000).then(function(){return capture(p,tr,id,'').then(function(){return again(n+1);});});
