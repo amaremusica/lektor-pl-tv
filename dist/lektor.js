@@ -1,11 +1,13 @@
 /* Lektor PL – rdzeń. Czyta napisy, które odtwarzacz YouTube sam pobrał. Działa od Chromium 76. */
 (function(root){'use strict';
 var L={rate:15,duck:0.45,base:1,maxSpeed:1.2,loud:1,maxLag:7,slack:3,window:25,step:0.04,gap:0.15};
+// czego nie czytamy: >> (zmiana mówiącego), dopiski jak [muzyka] i nuty
+L.clean=function(t){return t.replace(/\[[^\]]*\]|(?:&gt;|[>»›]){2,}|[♪♫]/g,' ').replace(/^\s*[>›]\s+/,'').replace(/,(\s*,)+/g,',').replace(/[\u200b\s]+/g,' ').trim();};
 // napisy YouTube (json3) -> [{s,d,t}]
-L.parse=function(json){if(/^\s*</.test(json))return L.parseXml(json);return JSON.parse(json).events.filter(function(e){return e.segs;}).map(function(e){return{s:e.tStartMs/1000,d:(e.dDurationMs||0)/1000,t:e.segs.map(function(x){return x.utf8;}).join('').replace(/[\u200b\s]+/g,' ').trim()};}).filter(function(x){return x.t;});};
+L.parse=function(json){if(/^\s*</.test(json))return L.parseXml(json);return JSON.parse(json).events.filter(function(e){return e.segs;}).map(function(e){return{s:e.tStartMs/1000,d:(e.dDurationMs||0)/1000,t:L.clean(e.segs.map(function(x){return x.utf8;}).join(''))};}).filter(function(x){return x.t;});};
 // ten sam format w XML (srv3), gdyby telewizor go używał
 L.parseXml=function(x){var out=[],re=/<p\b([^>]*)>([\s\S]*?)<\/p>/g,m;function at(a,n){var q=new RegExp('\\b'+n+'="(\\d+)"').exec(a);return q?+q[1]/1000:0;}
- while((m=re.exec(x))){var t=m[2].replace(/<[^>]+>/g,'').replace(/&#(\d+);/g,function(_,n){return String.fromCharCode(+n);}).replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/&#(\d+);/g,function(_,n){return String.fromCharCode(+n);}).replace(/[\u200b\s]+/g,' ').trim();if(t)out.push({s:at(m[1],'t'),d:at(m[1],'d'),t:t});}return out;};
+ while((m=re.exec(x))){var t=m[2].replace(/<[^>]+>/g,'').replace(/&#(\d+);/g,function(_,n){return String.fromCharCode(+n);}).replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/&#(\d+);/g,function(_,n){return String.fromCharCode(+n);});t=L.clean(t);if(t)out.push({s:at(m[1],'t'),d:at(m[1],'d'),t:t});}return out;};
 // jaka część tekstu została nieprzetłumaczona (0..1)
 L.untranslated=function(orig,tr){var o={},a=0,b=0;orig.forEach(function(x){o[x.t]=1;});tr.forEach(function(x){b+=x.t.length;if(o[x.t]&&x.t.length>12)a+=x.t.length;});return b?a/b:1;};
 // łączy urwane wiersze w całe zdania; czas początku liczony z położenia w wierszu
