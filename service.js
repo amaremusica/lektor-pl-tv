@@ -3,7 +3,7 @@
    Token Home Assistant zapisuje się tylko na telewizorze i nigdy nie jest pokazywany. */
 (function(){'use strict';
 var http=require('http'),https=require('https'),url=require('url'),fs=require('fs'),os=require('os'),crypto=require('crypto');
-var env=(typeof process!=='undefined'&&process.env)||{},FILE=env.LEKTOR_CONFIG||'/home/owner/share/lektorPL.json',P1=+(env.LEKTOR_P1||8096),P2=+(env.LEKTOR_P2||8097),SETF=FILE.replace(/\.json$/,'')+'-ustawienia.json',GF=FILE.replace(/\.json$/,'')+'-google.json';
+var env=(typeof process!=='undefined'&&process.env)||{},FILE=env.LEKTOR_CONFIG||'/home/owner/share/lektorPL.json',P1=+(env.LEKTOR_P1||8096),P2=+(env.LEKTOR_P2||8097),SETF=FILE.replace(/\.json$/,'')+'-ustawienia.json',GF=FILE.replace(/\.json$/,'')+'-google.json',GF2=FILE.replace(/\.json$/,'')+'-google-stremio.json';
 var ORIGINS=['https://www.youtube.com','https://youtube.com'],pin=newPin(),wrong=0,log=[],cfg=null,last='';
 function newPin(){return String(100000+crypto.randomBytes(4).readUInt32BE(0)%900000);}
 // ustawienia: [najmniej, najwięcej, domyślnie] w procentach
@@ -14,11 +14,12 @@ var VOICES={marek:{n:'Marek',g:'cloud',v:'MarekNeural'},zofia:{n:'Zofia',g:'clou
 var GM='Charon Orus Achird Algenib Algieba Alnilam Enceladus Fenrir Iapetus Puck Rasalgethi Sadachbia Sadaltager Schedar Umbriel Zubenelgenubi'.split(' '),GK='Kore Achernar Aoede Autonoe Callirrhoe Despina Erinome Gacrux Laomedeia Leda Pulcherrima Sulafat Vindemiatrix Zephyr'.split(' ');
 GM.concat(GK).forEach(function(n){VOICES['g-'+n]={n:n,g:'google',v:'pl-PL-Chirp3-HD-'+n};});
 // Google: darmowy jest pierwszy milion znaków miesięcznie, zatrzymujemy się wcześniej. Bez sprawnego licznika Google nie czyta.
-var LIMIT=+(env.LEKTOR_LIMIT||900000),used=null,gEnt=null,gAt=0;
+var LIMIT=+(env.LEKTOR_LIMIT||900000),gEnt=null,gAt=0;
 function month(){return new Date(Date.now()-8*3600000).toISOString().slice(0,7);}
-function count(n){if(!used){try{used=JSON.parse(fs.readFileSync(GF,'utf8'));if(!/^\d{4}-\d\d$/.test(used.m)||!(used.n>=0))throw 0;}catch(e){used=e&&e.code==='ENOENT'?{m:month(),n:0}:{m:month(),n:LIMIT};}}
- if(used.m!==month())used={m:month(),n:0};if(!n)return used.n;if(used.n+n>LIMIT)return -1;
- var x={m:used.m,n:used.n+n};try{fs.writeFileSync(GF+'.tmp',JSON.stringify(x));fs.renameSync(GF+'.tmp',GF);}catch(e){return -1;}used=x;return x.n;}
+// wspólny limit z lektorem w Stremio: liczymy oba pliki, za każdym razem od nowa; uszkodzony plik = limit wyczerpany
+function readCount(f){try{var x=JSON.parse(fs.readFileSync(f,'utf8'));if(!/^\d{4}-\d\d$/.test(x.m)||!(x.n>=0))return LIMIT;return x.m===month()?x.n:0;}catch(e){return e&&e.code==='ENOENT'?0:LIMIT;}}
+function count(n){var own=readCount(GF),all=own+readCount(GF2);if(!n)return Math.min(all,LIMIT);if(all+n>LIMIT)return -1;
+ try{fs.writeFileSync(GF+'.tmp',JSON.stringify({m:month(),n:own+n}));fs.renameSync(GF+'.tmp',GF);}catch(e){return -1;}return all+n;}
 set=clean();try{set=clean(JSON.parse(fs.readFileSync(SETF,'utf8')));}catch(e){}
 try{cfg=JSON.parse(fs.readFileSync(FILE,'utf8'));}catch(e){}
 function note(o){var j=JSON.stringify(o);if(j===last)return;last=j;log.push(new Date().toISOString().slice(11,19)+' '+JSON.stringify(o).slice(0,400));if(log.length>300)log.shift();}

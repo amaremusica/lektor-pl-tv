@@ -2,7 +2,7 @@
 
 Dodatek do TizenBrew. Uruchamia telewizyjną wersję YouTube i czyta polski tekst głosem z Home Assistant (domyślnie Marek z Home Assistant Cloud) na tle ściszonego oryginału.
 
-**Stan: wersja 0.3. Wersja 0.2 działa na telewizorze Samsung z 2021 roku (Tizen 6.0).**
+**Stan: wersja 0.3.1. Wersja 0.3 działa na telewizorze Samsung z 2021 roku (Tizen 6.0).**
 
 ## Jak działa
 1. Jeśli film gra z polskim dubbingiem YouTube, przełącza go na oryginalny dźwięk.
@@ -30,7 +30,7 @@ Wymagają konta Google Cloud z włączonymi płatnościami. Pierwszy milion znak
 3. Utworzyć konto usługi bez żadnej roli, a w jego zakładce **Keys** klucz typu **JSON**.
 4. W Home Assistant: Ustawienia → Urządzenia i usługi → Dodaj integrację → **Google Cloud** i wgrać ten plik.
 
-Dodatek liczy znaki i po 900 000 w miesiącu wraca do Marka. **Liczy tylko własne zużycie**: jeśli z tego samego konta Google korzysta coś jeszcze, limit skończy się wcześniej. Usunięcie danych dodatku zeruje licznik.
+Dodatek liczy znaki i po 900 000 w miesiącu wraca do Marka. **Liczy zużycie swoje i lektora w Stremio na tym samym telewizorze**: jeśli z tego samego konta Google korzysta coś jeszcze, limit skończy się wcześniej. Usunięcie danych dodatku zeruje licznik.
 
 ## Instalacja (kolejność ma znaczenie)
 1. Opublikować ten folder w publicznym repozytorium GitHub. TizenBrew wczytuje dodatki tylko z internetu. W kodzie nie ma żadnych haseł, adresów ani danych domu.
