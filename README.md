@@ -2,7 +2,7 @@
 
 Dodatek do TizenBrew. Uruchamia telewizyjną wersję YouTube i czyta polski tekst głosem z Home Assistant (domyślnie Marek z Home Assistant Cloud) na tle ściszonego oryginału.
 
-**Stan: wersja 0.3.5. Wersja 0.3 działa na telewizorze Samsung z 2021 roku (Tizen 6.0).**
+**Stan: wersja 0.3.6. Wersja 0.3 działa na telewizorze Samsung z 2021 roku (Tizen 6.0).**
 
 ## Jak działa
 1. Jeśli film gra z polskim dubbingiem YouTube, przełącza go na oryginalny dźwięk.
@@ -52,3 +52,11 @@ Odinstalować TizenBrew, wyłączyć tryb deweloperski i usunąć token oraz uż
 ## Pomijanie sponsorów
 
 Dodatek przeskakuje reklamy wplecione w film, jeśli widzowie oznaczyli je w otwartej bazie [SponsorBlock](https://sponsor.ajay.app). Do bazy trafiają tylko 4 znaki skrótu identyfikatora filmu. Każdą wstawkę pomija raz, więc po cofnięciu można ją obejrzeć. Wyłącznik jest na stronie ustawień (port 8097), w polu „Pomijanie sponsorów w filmach”.
+
+## Kto mówi: kobieta czy mężczyzna
+
+Tłumaczenie YouTube zwykle używa form męskich. Gdy mówi kobieta, dodatek zmienia je na żeńskie („zrobiłem” na „zrobiłam”). Rozpoznaje to po wysokości i barwie głosu, na samym telewizorze, z dźwięku pobranego już przez odtwarzacz. Niczego nie wysyła. Automat czasem się myli, więc w ustawieniach (port 8097) można wybrać: Automatycznie, Kobieta, Mężczyzna albo Bez zmian. Opcja „Głos dla kobiet” pozwala czytać kobiety innym głosem; domyślnie jest wyłączona.
+
+## Liczebniki
+
+Dodatek zamienia część liczb zapisanych cyframi na słowa w odpowiedniej formie, na przykład „2 godziny” na „dwie godziny”. Liczby, których odmiany nie jest pewien, zostawia bez zmian.

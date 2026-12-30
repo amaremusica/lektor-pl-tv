@@ -10,7 +10,7 @@ root.LektorGlos=function(base,onErr){var m={},order=[];
  function drop(){while(order.length>12){var k=order.shift(),e=m[k];if(e&&e.playing){order.push(k);return;}if(e&&e.url)URL.revokeObjectURL(e.url);delete m[k];}}
  function load(t){var e=m[t]={state:'pending',at:Date.now(),tries:(m[t]&&m[t].tries||0)+1};if(order.indexOf(t)<0)order.push(t);drop();
   function bad(why){if(m[t]!==e)return;e.state=e.tries<2?'retry':'error';e.at=Date.now();onErr&&onErr(String(why));}
-  fetch(base+'/glos',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({t:t})}).then(function(r){if(!r.ok)throw new Error('głos HTTP '+r.status);return r.blob();}).then(function(b){if(m[t]!==e)return;
+  fetch(base+'/glos',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(t.charAt(0)==='\u0001'?{t:t.slice(1),k:1}:{t:t})}).then(function(r){if(!r.ok)throw new Error('głos HTTP '+r.status);return r.blob();}).then(function(b){if(m[t]!==e)return;
    if(!b.size)throw new Error('pusty głos');e.url=URL.createObjectURL(b);var a=e.audio=new Audio();a.preload='auto';
    a.onloadedmetadata=function(){var full=isFinite(a.duration)?a.duration:0;edges(b,function(x){e.from=x?x.from:0;e.to=x?x.to:0;e.dur=x?x.to-x.from:full;e.state='ready';});};a.onerror=function(){bad('odtwarzacz '+(a.error&&a.error.code));};a.src=e.url;}).catch(function(x){bad(x&&x.message||x);});}
  return{reset:function(){order=order.filter(function(k){var e=m[k];if(e&&e.playing)return true;if(e&&e.url)URL.revokeObjectURL(e.url);delete m[k];return false;});},

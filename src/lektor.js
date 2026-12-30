@@ -40,11 +40,11 @@ L.start=function(video,ss,voice,log,blocked){var i=0,cur=null,vol=video.volume,w
   if(wasBlocked){wasBlocked=false;last=t;i=find(t);}
   if(Math.abs(t-last)>2){stop();i=find(t);log&&log({seek:t,next:i});}last=t;
   if(video.paused){if(cur){i=cur.i;stop();}return;}
-  for(var k=i;k<Math.min(ss.length,i+4);k++)if(ss[k].s-t<30)voice.prepare(ss[k].t);
+  for(var k=i;k<Math.min(ss.length,i+4);k++)if(ss[k].s-t<30&&(!L.decyduj||L.decyduj(ss,k,video)))voice.prepare(ss[k].t);
   if(cur||i>=ss.length||t<ss[i].s)return;
   while(i<ss.length&&t-ss[i].s>L.maxLag){log&&log({skip:i});i++;}
   if(i>=ss.length||t<ss[i].s)return;
-  var state=voice.state(ss[i].t);if(state==='error'){log&&log({error:i});i++;return;}if(state!=='ready')return;
+  if(L.decyduj&&!L.decyduj(ss,i,video))return;var state=voice.state(ss[i].t);if(state==='error'){log&&log({error:i});i++;return;}if(state!=='ready')return;
   var x=ss[i],me={i:i};cur=me;var v=pace=L.pace(ss,i,t,dur,pace);i++;set(vol*L.duck);
   me.h=voice.play(x.t,v,function(){if(cur===me){cur=null;var n=ss[i];if(!n||n.s-video.currentTime>0.6)set(vol);}});
   log&&log({say:me.i,lag:+(t-x.s).toFixed(2),speed:+v.toFixed(2),dur:+dur(x.t).toFixed(1),zn:x.t.length});}
