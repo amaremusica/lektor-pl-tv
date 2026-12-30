@@ -2,7 +2,7 @@
 
 Dodatek do TizenBrew. Uruchamia telewizyjną wersję YouTube i czyta polski tekst głosem z Home Assistant (domyślnie Marek z Home Assistant Cloud) na tle ściszonego oryginału.
 
-**Stan: wersja 0.3.4. Wersja 0.3 działa na telewizorze Samsung z 2021 roku (Tizen 6.0).**
+**Stan: wersja 0.3.5. Wersja 0.3 działa na telewizorze Samsung z 2021 roku (Tizen 6.0).**
 
 ## Jak działa
 1. Jeśli film gra z polskim dubbingiem YouTube, przełącza go na oryginalny dźwięk.
@@ -48,3 +48,7 @@ Dodatek liczy znaki i po 900 000 w miesiącu wraca do Marka. **Liczy zużycie sw
 
 ## Usunięcie
 Odinstalować TizenBrew, wyłączyć tryb deweloperski i usunąć token oraz użytkownika w Home Assistant. Zwykła aplikacja YouTube zostaje nietknięta.
+
+## Pomijanie sponsorów
+
+Dodatek przeskakuje reklamy wplecione w film, jeśli widzowie oznaczyli je w otwartej bazie [SponsorBlock](https://sponsor.ajay.app). Do bazy trafiają tylko 4 znaki skrótu identyfikatora filmu. Każdą wstawkę pomija raz, więc po cofnięciu można ją obejrzeć. Wyłącznik jest na stronie ustawień (port 8097), w polu „Pomijanie sponsorów w filmach”.

@@ -1,13 +1,13 @@
 {
   "name": "lektor-pl-tv",
   "appName": "Lektor PL",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Polski lektor czytający napisy na tle oryginalnego dźwięku",
   "packageType": "mods",
   "websiteURL": "https://www.youtube.com/tv",
   "main": "dist/lektor.js",
   "serviceFile": "service.js",
   "keys": ["ColorF2Yellow", "MediaPlayPause", "MediaPlay", "MediaPause", "MediaStop", "MediaFastForward", "MediaRewind", "MediaTrackNext", "MediaTrackPrevious"],
-  "scripts": {"build": "cat src/lektor.js src/glos.js src/miniatury.js src/youtube.js > dist/lektor.js"},
+  "scripts": {"build": "cat src/lektor.js src/glos.js src/miniatury.js src/sponsor.js src/youtube.js > dist/lektor.js"},
   "license": "MIT"
 }
