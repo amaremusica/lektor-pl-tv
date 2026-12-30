@@ -59,7 +59,7 @@ function begin(p,video,id,my){var before={};function mine(){return my===job&&on;
   voice=g;run=L.start(video,ss,g,function(o){send(o);},function(){return ad(p);});toast('Lektor: '+imie+' ('+ss.length+' zdań)');
  }).catch(function(e){if(e!==0){send({wyjatek:String(e&&e.message||e)});end('Lektor: błąd, szczegóły w zapisie');}});}
 // --- kto mówi: formy żeńskie i osobny głos dla kobiet. Znak \u0001 na początku tekstu oznacza głos kobiecy
-function pisz(x){var k=x.p==='K'||x.p==='?'&&x.pg==='K',t=k?W.zenskie(x.o):x.p==='M'&&mowi==='mezczyzna'?W.meskie(x.o):x.o;x.t=(kobieta&&k?'\u0001':'')+t;}
+function pisz(x){var k=x.p==='K'||x.p==='?'&&x.pg==='K',t=k?W.zenskie(x.o):x.p==='M'?W.meskie(x.o):x.o;x.t=(kobieta&&k?'\u0001':'')+t;}
 L.decyduj=!W?null:function(ss,k,v){var x=ss[k];if(x.p)return true;var r=mowi==='kobieta'?'K':mowi==='mezczyzna'?'M':'?';
  if(mowi==='auto'&&P&&P.dziala()){try{r=P.kto(ss,k,v);}catch(e){r='?';}if(!r){if(x.s-v.currentTime>8)return false;r='?';}}
  // gdy głosu jest za mało, zdanie dostaje głos i formy zdania tuż przed nim

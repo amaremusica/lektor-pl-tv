@@ -52,7 +52,18 @@ function zenskie(t){var a=t.split(/([\p{L}]+)/u),i,j,zm={};
   for(j=i+2;j<Math.min(a.length,i+16);j+=2){if(!/^[ ]$|^, $/.test(a[j-1])||(a[j-1]===', '&&!zm['p'+(j-2)]&&!(a[j]===a[j-2]||/^(bardzo|naprawdę|tak|zbyt)$/i.test(a[j-2]))))break;var p=/^(w|na|o|po|ten|z|ze|do|od|u)$/i.test(a[j-2])||a[j+1]===' '&&/^(raz|dzień|tydzień|miesiąc|rok|czas|wieczór|człowiek|facet|gość|kraj|świat)$/i.test(slowo(j+2))?'':przym(a[j]);if(p){a[j]=p;zm['p'+j]=1;if(/^taka$/i.test(p))continue;if(/^(i|oraz|ale|lub|albo|a|czy|jak)$/i.test(slowo(j+2))&&a[j+1]===' '){j+=2;zm['p'+j]=1;continue;}if(a[j+1]===', '){continue;}break;}if(!ADV.test(a[j]))break;}
  }else if(zm[i])byc=i;}
  return a.join('');}
-function meskie(t){return t.replace(/\p{L}+/gu,function(w){var m;if(/^powinnam$/i.test(w))return jak(w,'powinienem');if((m=/^(\p{L}*)łam$/u.exec(w))){if(/^(|k|z|za|prze|wy|po|roz|od|na|ob|do|s|sk|ok)$/i.test(m[1]))return w;return mes(m[1])+'łem';}if((m=/^(\p{L}+)łabym$/u.exec(w)))return mes(m[1]).replace(/(m|pom|wspom|dopom|zm|przem)og$/i,'$1óg')+'łbym';return w;});}
+var NIEL=zb('siła szkoła skała chwała pała strzała mała cała miła biała stała wspaniała zła dojrzała doskonała okazała trwała ciepła ospała skóra'),PEW={pewna:'pewien',ciekawa:'ciekaw',warta:'wart',pełna:'pełen',sama:'sam',winna:'winny',powinna:'powinien',zła:'zły',głupia:'głupi',ostatnia:'ostatni',taka:'taki'};
+function mprzym(w){var l=w.toLowerCase();if(PEW[l])return jak(w,PEW[l]);if(l.length<4||/^(tylko|mama|baba|osoba|kobieta|matka|żona|córka|siostra|dziewczyna|trochę|chwila|która|jedna|każda|żadna|moja|twoja|nasza|dwa|kilka|lata|ta)$/.test(l))return'';if(/[^aeiouyąęó](ka|ga)$/.test(l))return w.slice(0,-1)+'i';return/(na|ta|wa|ra|ła|da|sza|cza|ąca|cha|pa|ża)$/.test(l)?w.slice(0,-1)+'y':'';}
+function meskie(t){var a=t.split(/([\p{L}]+)/u),i,j,m,zm={};
+ for(i=1;i<a.length;i+=2){var w=a[i];if(/^powinnam$/i.test(w)){a[i]=jak(w,'powinienem');zm[i]=1;if(/^była$/.test(a[i+2]||''))a[i+2]='był';}
+  else if((m=/^(\p{L}*)łam$/u.exec(w))){if(!/^(|k|z|za|prze|wy|po|roz|od|na|ob|do|s|sk|ok)$/i.test(m[1])){a[i]=mes(m[1])+'łem';zm[i]=1;}}
+  else if((m=/^(\p{L}+)łabym$/u.exec(w))&&!/^(nie)?s$/i.test(m[1])){a[i]=mesl(m[1])+'łbym';zm[i]=1;}
+  else if(MODAL.test(w))for(j=i+2;j<Math.min(a.length,i+14);j+=2){if(/[.;!?:,–—]/.test(a[j-1]))break;if((m=/^(\p{L}+)ła$/u.exec(a[j]))&&!NIEL[a[j].toLowerCase()]){a[j]=mesl(m[1])+'ł';zm[i]=1;break;}if(/(ć|c)$/.test(a[j])&&/^będę$/i.test(w))break;}}
+ for(i=1;i<a.length;i+=2){if(/^sama$/i.test(a[i])&&a[i-1]===' '&&(/^ja$/i.test(a[i-2]||'')||zm[i-2])||/^sama$/i.test(a[i])&&a[i+1]===' '&&zm[i+2]){a[i]=jak(a[i],'sam');continue;}
+  if(!/^(jestem|byłem|będę|zostałem|zostanę|byłbym|bywam|czuję|czułem|poczułem|stałem)$/i.test(a[i]))continue;
+  for(j=i+2;j<Math.min(a.length,i+16);j+=2){if(!/^[ ]$|^, $/.test(a[j-1])||(a[j-1]===', '&&!zm['p'+(j-2)]))break;var p=ADV.test(a[j])||/^(w|na|o|po|z|ze|do|od|u|jak|jako)$/i.test(a[j-2])?'':mprzym(a[j]);if(p){a[j]=p;zm['p'+j]=1;if(/^taki$/i.test(p))continue;if(/^(i|oraz|ale|lub|albo|a|czy)$/i.test(a[j+2]||'')&&a[j+1]===' '){j+=2;zm['p'+j]=1;continue;}if(a[j+1]===', ')continue;break;}if(!ADV.test(a[j]))break;}}
+ return a.join('');}
+function mesl(r){return mes(r).replace(/og$/i,'óg').replace(/(ni|w|pl|gni)os$/i,'$1ós').replace(/wioz$/i,'wióz').replace(/(pr)os$/i,'$1os');}
 function mes(r){var m=/^(.*)sz$/i.exec(r);if(m)return m[1].replace(/^(w|z|od|pod|roz|ob|nad)e$/i,'$1')+(m[1]?'szed':r.charAt(0)==='S'?'Szed':'szed');return r.replace(/ę$/,'ą');}
 root.LektorSlowa={liczby:liczby,zenskie:zenskie,meskie:meskie};
 if(typeof module!=='undefined')module.exports=root.LektorSlowa;

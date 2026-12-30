@@ -2,7 +2,7 @@
 
 Dodatek do TizenBrew. Uruchamia telewizyjną wersję YouTube i czyta polski tekst głosem z Home Assistant (domyślnie Marek z Home Assistant Cloud) na tle ściszonego oryginału.
 
-**Stan: wersja 0.3.7. Wersja 0.3 działa na telewizorze Samsung z 2021 roku (Tizen 6.0).**
+**Stan: wersja 0.3.8. Wersja 0.3 działa na telewizorze Samsung z 2021 roku (Tizen 6.0).**
 
 ## Jak działa
 1. Jeśli film gra z polskim dubbingiem YouTube, przełącza go na oryginalny dźwięk.
