@@ -1,6 +1,6 @@
 /* Lektor PL – rdzeń. Czyta napisy, które odtwarzacz YouTube sam pobrał. Działa od Chromium 76. */
 (function(root){'use strict';
-var L={rate:15,duck:0.45,maxSpeed:1.5,maxLag:6};
+var L={rate:15,duck:0.45,base:1,maxSpeed:1.2,loud:1,maxLag:7,slack:3,window:25,step:0.04,gap:0.15};
 // napisy YouTube (json3) -> [{s,d,t}]
 L.parse=function(json){if(/^\s*</.test(json))return L.parseXml(json);return JSON.parse(json).events.filter(function(e){return e.segs;}).map(function(e){return{s:e.tStartMs/1000,d:(e.dDurationMs||0)/1000,t:e.segs.map(function(x){return x.utf8;}).join('').replace(/[\u200b\s]+/g,' ').trim()};}).filter(function(x){return x.t;});};
 // ten sam format w XML (srv3), gdyby telewizor go używał
@@ -18,17 +18,21 @@ L.sentences=function(cues){var out=[],cur=null,all=cues.map(function(c){return c
   parts.forEach(function(p){var s=c.s+d*pos/len;pos+=p.length;if(!cur)cur={s:s,e:0,t:''};cur.t+=' '+p.trim();cur.e=c.s+d*Math.min(1,pos/len);
    if(/[.!?…]$/.test(p.trim())||(cur.t.length>180&&/[,;:]$/.test(p.trim()))||cur.t.length>260)push();});});
  push();return out;};
-// tempo potrzebne, żeby zdążyć przed następnym zdaniem
-L.speed=function(dur,now,next){var room=next?next.s-now-0.1:1e9;return room<=0?L.maxSpeed:Math.min(L.maxSpeed,Math.max(1,dur/room));};
+// równe tempo: najmniejsze, przy którym w ciągu najbliższych sekund spóźnienie nie przekroczy L.slack; zmienia się najwyżej o L.step na zdanie
+// ustawienia ze strony telewizora: glos, nadganianie, film, lektor (procenty)
+L.apply=function(u){L.base=u.glos/100;L.maxSpeed=L.base*(1+u.nadganianie/100);L.duck=u.film/100;L.loud=u.lektor/100;};
+L.pace=function(ss,i,now,dur,prev){var need=L.base,sum=0;for(var k=i;k<ss.length&&(k===i||ss[k].s-now<L.window);k++){sum+=dur(ss[k].t)+L.gap;if(ss[k+1])need=Math.max(need,sum/Math.max(0.3,ss[k+1].s+L.slack-now));}
+ need=Math.min(L.maxSpeed,need);return Math.max(prev-L.step,Math.min(prev+L.step,need));};
 // symulacja całego filmu: ile lektor się spóźnia
-L.simulate=function(ss){var end=0,lags=[],fast=0,skip=0;ss.forEach(function(x,i){var st=Math.max(x.s,end),lag=st-x.s;if(lag>L.maxLag){skip++;return;}var d=x.t.length/L.rate,v=L.speed(d,st,ss[i+1]);if(v>1.02)fast++;lags.push(lag);end=st+d/v+0.1;});
- lags.sort(function(a,b){return a-b;});var q=function(p){return lags.length?+lags[Math.min(lags.length-1,Math.floor(p*lags.length))].toFixed(2):0;};return{sentences:ss.length,skipped:skip,faster:fast,lagMedian:q(.5),lag90:q(.9),lagMax:q(1)};};
+L.simulate=function(ss){var end=0,lags=[],fast=0,skip=0,v=L.base,top=v;function dur(t){return t.length/L.rate;}ss.forEach(function(x,i){var st=Math.max(x.s,end),lag=st-x.s;if(lag>L.maxLag){skip++;return;}v=L.pace(ss,i,st,dur,v);top=Math.max(top,v);if(v>L.base+0.02)fast++;lags.push(lag);end=st+dur(x.t)/v+L.gap;});
+ lags.sort(function(a,b){return a-b;});var q=function(p){return lags.length?+lags[Math.min(lags.length-1,Math.floor(p*lags.length))].toFixed(2):0;};return{sentences:ss.length,skipped:skip,faster:fast,top:+top.toFixed(2),lagMedian:q(.5),lag90:q(.9),lagMax:q(1)};};
 // odtwarzanie: voice: prepare(tekst), state(tekst)->'ready'|'pending'|'error', duration(tekst), play(tekst,tempo,done)->{stop()}; blocked() -> true podczas reklamy, lektor wtedy milczy
-L.start=function(video,ss,voice,log,blocked){var i=0,cur=null,vol=video.volume,want=null,wasBlocked=false,last=video.currentTime,timer;
+L.start=function(video,ss,voice,log,blocked){var i=0,cur=null,vol=video.volume,want=null,wasBlocked=false,last=video.currentTime,timer,pace=L.base;
+ function dur(t){return voice.duration(t)||t.length/L.rate;}
  function set(v){want=v;video.volume=v;}
  function find(t){for(var k=0;k<ss.length;k++)if(ss[k].s>=t-0.3)return k;return ss.length;}
  function stop(){if(cur){var c=cur;cur=null;c.h.stop();}set(vol);}
- function onVol(){if(want!==null&&Math.abs(video.volume-want)<0.005)return;vol=cur?Math.min(1,video.volume/L.duck):video.volume;}
+ function onVol(){if(want!==null&&Math.abs(video.volume-want)<0.005)return;vol=cur&&L.duck>0.05?Math.min(1,video.volume/L.duck):video.volume;}
  function tick(){var t=video.currentTime;
   if(blocked&&blocked()){if(cur)stop();wasBlocked=true;return;}
   if(wasBlocked){wasBlocked=false;last=t;i=find(t);}
@@ -39,28 +43,34 @@ L.start=function(video,ss,voice,log,blocked){var i=0,cur=null,vol=video.volume,w
   while(i<ss.length&&t-ss[i].s>L.maxLag){log&&log({skip:i});i++;}
   if(i>=ss.length||t<ss[i].s)return;
   var state=voice.state(ss[i].t);if(state==='error'){log&&log({error:i});i++;return;}if(state!=='ready')return;
-  var x=ss[i],me={i:i};cur=me;var v=L.speed(voice.duration(x.t)||x.t.length/L.rate,t,ss[i+1]);i++;set(vol*L.duck);
+  var x=ss[i],me={i:i};cur=me;var v=pace=L.pace(ss,i,t,dur,pace);i++;set(vol*L.duck);
   me.h=voice.play(x.t,v,function(){if(cur===me){cur=null;var n=ss[i];if(!n||n.s-video.currentTime>0.6)set(vol);}});
-  log&&log({say:me.i,lag:+(t-x.s).toFixed(2),speed:+v.toFixed(2)});}
+  log&&log({say:me.i,lag:+(t-x.s).toFixed(2),speed:+v.toFixed(2),dur:+dur(x.t).toFixed(1),zn:x.t.length});}
  i=find(last);video.addEventListener('volumechange',onVol);timer=setInterval(tick,100);
- return{stop:function(){clearInterval(timer);stop();video.removeEventListener('volumechange',onVol);}};};
+ return{refresh:function(){pace=L.base;if(cur)set(vol*L.duck);},stop:function(){clearInterval(timer);stop();video.removeEventListener('volumechange',onVol);}};};
 root.Lektor=L;if(typeof module!=='undefined')module.exports=L;
 })(typeof window!=='undefined'?window:globalThis);
 /* Głos: pobiera nagrania z programu pomocniczego na telewizorze (service.js) i odtwarza je. */
 (function(root){'use strict';
+var AC=root.AudioContext||root.webkitAudioContext,ac=null;
+// gdzie w nagraniu zaczyna się i kończy mowa (sekundy); ciszę na brzegach pomijamy
+root.LektorCisza=function(d,rate){var n=Math.max(1,Math.round(rate/100)),a=-1,b=-1;for(var i=0;i+n<=d.length;i+=n){var m=0;for(var j=i;j<i+n;j++){var x=d[j]<0?-d[j]:d[j];if(x>m)m=x;}if(m>0.01){if(a<0)a=i;b=i+n;}}
+ return a<0?null:{from:Math.max(0,a/rate-0.03),to:Math.min(d.length/rate,b/rate+0.08)};};
+function edges(blob,cb){if(!AC||!blob.arrayBuffer)return cb(null);var over=false;function fin(x){if(!over){over=true;cb(x);}}setTimeout(function(){fin(null);},1500);
+ try{ac=ac||new AC();blob.arrayBuffer().then(function(b){return ac.decodeAudioData(b);}).then(function(x){fin(root.LektorCisza(x.getChannelData(0),x.sampleRate));}).catch(function(){fin(null);});}catch(e){fin(null);}}
 root.LektorGlos=function(base,onErr){var m={},order=[];
  function drop(){while(order.length>12){var k=order.shift(),e=m[k];if(e&&e.playing){order.push(k);return;}if(e&&e.url)URL.revokeObjectURL(e.url);delete m[k];}}
  function load(t){var e=m[t]={state:'pending',at:Date.now(),tries:(m[t]&&m[t].tries||0)+1};if(order.indexOf(t)<0)order.push(t);drop();
   function bad(why){e.state=e.tries<2?'retry':'error';e.at=Date.now();onErr&&onErr(String(why));}
   fetch(base+'/glos',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({t:t})}).then(function(r){if(!r.ok)throw new Error('głos HTTP '+r.status);return r.blob();}).then(function(b){
    if(!b.size)throw new Error('pusty głos');e.url=URL.createObjectURL(b);var a=e.audio=new Audio();a.preload='auto';
-   a.onloadedmetadata=function(){e.dur=isFinite(a.duration)?a.duration:0;e.state='ready';};a.onerror=function(){bad('odtwarzacz '+(a.error&&a.error.code));};a.src=e.url;}).catch(function(x){bad(x&&x.message||x);});}
+   a.onloadedmetadata=function(){var full=isFinite(a.duration)?a.duration:0;edges(b,function(x){e.from=x?x.from:0;e.to=x?x.to:0;e.dur=x?x.to-x.from:full;e.state='ready';});};a.onerror=function(){bad('odtwarzacz '+(a.error&&a.error.code));};a.src=e.url;}).catch(function(x){bad(x&&x.message||x);});}
  return{prepare:function(t){var e=m[t];if(!e||(e.state==='retry'&&Date.now()-e.at>1500))load(t);},
   state:function(t){var e=m[t];return e?(e.state==='retry'?'pending':e.state):'pending';},
   duration:function(t){return m[t]&&m[t].dur||0;},
-  play:function(t,speed,done){var e=m[t],a=e.audio,over=false;function fin(){if(over)return;over=true;e.playing=false;a.onended=null;done();}
-   e.playing=true;a.currentTime=0;a.volume=1;a.preservesPitch=true;a.playbackRate=speed;a.onended=fin;var p=a.play();if(p&&p.catch)p.catch(function(x){if(!over){onErr&&onErr('play '+x.name);fin();}});
-   return{stop:function(){over=true;e.playing=false;a.onended=null;a.pause();}};}};};
+  play:function(t,speed,done){var e=m[t],a=e.audio,over=false;var tm=e.to?setInterval(function(){if(a.currentTime>=e.to){a.pause();fin();}},40):0;function fin(){if(over)return;over=true;clearInterval(tm);e.playing=false;a.onended=null;done();}
+   e.playing=true;a.currentTime=e.from||0;a.volume=root.Lektor?root.Lektor.loud:1;a.preservesPitch=true;a.playbackRate=speed;a.onended=fin;var p=a.play();if(p&&p.catch)p.catch(function(x){if(!over){onErr&&onErr('play '+x.name);fin();}});
+   return{stop:function(){over=true;clearInterval(tm);e.playing=false;a.onended=null;a.pause();}};}};};
 })(window);
 /* Połączenie z odtwarzaczem YouTube. Czyta wyłącznie napisy, które odtwarzacz sam pobrał. */
 (function(){'use strict';
@@ -68,7 +78,7 @@ if(window.top!==window||!/(^|\.)youtube\.com$/.test(location.hostname)||window._
 var BASE='http://127.0.0.1:8096',KEY=405,PL={languageCode:'pl',languageName:'Polish'},L=window.Lektor,caps={},vid=null,run=null,job=0,on=localStorage.getItem('lektorPL')!=='0',lastMsg='';
 var S=window.__lektorPL={status:'start',log:[]};
 function send(o){S.log.push(o);if(S.log.length>200)S.log.shift();try{fetch(BASE+'/log',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(o)}).catch(function(){});}catch(e){}}
-var box=null,boxT;function toast(t,long){if(t===lastMsg&&!long)return;lastMsg=t;S.status=t;send({status:t,film:vid});if(!document.body)return;if(!box){box=document.createElement('div');box.style.cssText='position:fixed;z-index:99999;right:3vw;top:3vw;padding:1vw 1.6vw;border-radius:1vw;background:rgba(0,0,0,.8);color:#fff;font:2vw sans-serif;max-width:40vw';document.body.appendChild(box);}box.textContent=t;box.style.display='block';clearTimeout(boxT);boxT=setTimeout(function(){box.style.display='none';},long?20000:4000);}
+var box=null,boxT;function toast(t,long){if(t===lastMsg&&!long)return;lastMsg=t;S.status=t;if(!long)send({status:t,film:vid});if(!document.body)return;if(!box){box=document.createElement('div');box.style.cssText='position:fixed;z-index:99999;right:3vw;top:3vw;padding:1vw 1.6vw;border-radius:1vw;background:rgba(0,0,0,.8);color:#fff;font:2vw sans-serif;max-width:40vw';document.body.appendChild(box);}box.textContent=t;box.style.display='block';clearTimeout(boxT);boxT=setTimeout(function(){box.style.display='none';},long?20000:4000);}
 // --- napisy pobrane przez odtwarzacz
 function keep(u,status,body){try{var q=new URL(u,location.href).searchParams;caps[[q.get('v'),q.get('lang'),q.get('kind')||'',q.get('tlang')||''].join('|')]={status:status,body:body||'',at:Date.now()};send({napisy:q.get('lang'),na:q.get('tlang'),status:status,bajty:(body||'').length});}catch(e){}}
 function isTT(u){return String(u).indexOf('/api/timedtext')>=0;}
@@ -115,11 +125,14 @@ function begin(p,video,id,my){var before={};function mine(){return my===job&&on;
   run=L.start(video,ss,g,function(o){send(o);},function(){return ad(p);});toast('Lektor: Marek ('+ss.length+' zdań)');
  }).catch(function(e){if(e!==0){send({wyjatek:String(e&&e.message||e)});end('Lektor: błąd, szczegóły w zapisie');}});}
 // --- pilnowanie zmiany filmu
-var ready=false,asked=0;
-function check(){if(ready||Date.now()-asked<5000)return ready;asked=Date.now();fetch(BASE+'/stan').then(function(r){return r.json();}).then(function(s){ready=s.gotowy;if(!ready)toast('Lektor: otwórz na telefonie '+s.adres+' i wpisz PIN '+s.pin,true);}).catch(function(){toast('Lektor: program pomocniczy nie działa');});return ready;}
+var ready=false,asked=0,setKey='';
+function take(s){ready=s.gotowy;var k=JSON.stringify(s.ustawienia||0);if(s.ustawienia&&k!==setKey){setKey=k;L.apply(s.ustawienia);if(run)run.refresh();}}
+function check(){if(ready||Date.now()-asked<5000)return ready;asked=Date.now();fetch(BASE+'/stan').then(function(r){return r.json();}).then(function(s){take(s);if(!ready)toast('Lektor: otwórz na telefonie '+s.adres+' i wpisz PIN '+s.pin,true);}).catch(function(){toast('Lektor: program pomocniczy nie działa');});return ready;}
 setInterval(function(){var p=player(),v=p&&p.querySelector('video')||document.querySelector('video');if(!p||!v||!p.getVideoData){return;}
  var id=(p.getVideoData()||{}).video_id;if(!id)return;if(id!==vid&&!ad(p)){job++;stop();vid=id;lastMsg='';S.started=false;}
  if(on&&!S.started&&id===vid&&!ad(p)&&!v.paused&&v.currentTime>0.2&&check()){S.started=true;begin(p,v,id,job);}},500);
+// zmiany ze strony ustawień działają od razu, także w trakcie filmu
+setInterval(function(){if(!ready)return;fetch(BASE+'/stan').then(function(r){return r.json();}).then(function(s){take(s);if(!ready){job++;stop();S.started=false;}}).catch(function(){});},3000);
 document.addEventListener('keydown',function(e){if(e.keyCode!==KEY)return;e.preventDefault();e.stopPropagation();on=!on;localStorage.setItem('lektorPL',on?'1':'0');job++;stop();S.started=false;lastMsg='';toast(on?'Lektor włączony':'Lektor wyłączony');},true);
 send({start:navigator.userAgent.slice(0,160)});
 })();

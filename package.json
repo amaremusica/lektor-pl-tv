@@ -1,7 +1,7 @@
 {
   "name": "lektor-pl-tv",
   "appName": "Lektor PL",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Polski lektor czytający napisy na tle oryginalnego dźwięku",
   "packageType": "mods",
   "websiteURL": "https://www.youtube.com/tv",
