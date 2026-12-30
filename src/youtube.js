@@ -1,7 +1,7 @@
 /* Połączenie z odtwarzaczem YouTube. Czyta wyłącznie napisy, które odtwarzacz sam pobrał. */
 (function(){'use strict';
 if(window.top!==window||!/(^|\.)youtube\.com$/.test(location.hostname)||window.__lektorPL)return;
-var BASE='http://127.0.0.1:8096',KEY=405,PL={languageCode:'pl',languageName:'Polish'},L=window.Lektor,caps={},vid=null,run=null,job=0,on=localStorage.getItem('lektorPL')!=='0',lastMsg='';
+var BASE='http://127.0.0.1:8096',KEY=405,PL={languageCode:'pl',languageName:'Polish'},L=window.Lektor,caps={},vid=null,run=null,job=0,on=localStorage.getItem('lektorPL')!=='0',lastMsg='',voice=null,imie='Marek';
 var S=window.__lektorPL={status:'start',log:[]};
 function send(o){S.log.push(o);if(S.log.length>200)S.log.shift();try{fetch(BASE+'/log',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(o)}).catch(function(){});}catch(e){}}
 var box=null,boxT;function toast(t,long){if(t===lastMsg&&!long)return;lastMsg=t;S.status=t;if(!long)send({status:t,film:vid});if(!document.body)return;if(!box){box=document.createElement('div');box.style.cssText='position:fixed;z-index:99999;right:3vw;top:3vw;padding:1vw 1.6vw;border-radius:1vw;background:rgba(0,0,0,.8);color:#fff;font:2vw sans-serif;max-width:40vw';document.body.appendChild(box);}box.textContent=t;box.style.display='block';clearTimeout(boxT);boxT=setTimeout(function(){box.style.display='none';},long?20000:4000);}
@@ -20,7 +20,7 @@ function hide(v){var s=document.getElementById('lektorPL-css');if(v&&!s){s=docum
 function capture(p,track,id,tl){var k=[id,track.languageCode,track.kind||'',tl||''].join('|'),t0=Date.now();var o={};for(var a in track)o[a]=track[a];delete o.translationLanguage;if(tl)o.translationLanguage=PL;p.setOption('captions','track',o);
  return new Promise(function(ok){(function look(){var c=caps[k];if(c&&(c.at>=t0||Date.now()-t0>4000))return ok(c);if(Date.now()-t0>9000)return ok(null);setTimeout(look,150);})();});}
 function good(c){return c&&c.status===200&&c.body.length>50;}
-function stop(){if(run){run.stop();run=null;}hide(false);}
+function stop(){if(run){run.stop();run=null;}voice=null;hide(false);}
 // --- jeden film
 function begin(p,video,id,my){var before={};function mine(){return my===job&&on;}
  function end(msg){try{p.setOption('captions','track',before&&before.languageCode?before:{});}catch(e){}setTimeout(function(){if(my===job)hide(false);},800);if(msg)toast(msg);}
@@ -48,11 +48,13 @@ function begin(p,video,id,my){var before={};function mine(){return my===job&&on;
      if(left>0){var set={};base.forEach(function(x){set[x.t]=1;});q=q.filter(function(x){return !(set[x.t]&&x.t.length>12);});}return q;});})(0);});}
  }).then(function(q){if(!mine())throw 0;if(!q||!q.length){end('Lektor: YouTube nie podał polskiego tekstu');return;}
   var ss=L.sentences(q);end();var g=window.LektorGlos(BASE,function(e){send({glos:e});});
-  run=L.start(video,ss,g,function(o){send(o);},function(){return ad(p);});toast('Lektor: Marek ('+ss.length+' zdań)');
+  voice=g;run=L.start(video,ss,g,function(o){send(o);},function(){return ad(p);});toast('Lektor: '+imie+' ('+ss.length+' zdań)');
  }).catch(function(e){if(e!==0){send({wyjatek:String(e&&e.message||e)});end('Lektor: błąd, szczegóły w zapisie');}});}
 // --- pilnowanie zmiany filmu
-var ready=false,asked=0,setKey='';
-function take(s){ready=s.gotowy;var k=JSON.stringify(s.ustawienia||0);if(s.ustawienia&&k!==setKey){setKey=k;L.apply(s.ustawienia);if(run)run.refresh();}}
+var ready=false,asked=0,setKey='',mowa='';
+function take(s){ready=s.gotowy;var k=JSON.stringify(s.ustawienia||0);if(s.ustawienia&&k!==setKey){setKey=k;L.apply(s.ustawienia);if(run)run.refresh();}
+ // nowy głos: nagrania pobrane na zapas starym głosem wyrzucamy
+ var w=s.ustawienia&&s.ustawienia.mowa;if(w&&w!==mowa){if(mowa&&voice){voice.reset();toast('Lektor: '+s.imie);}mowa=w;}imie=s.imie||imie;}
 function check(){if(ready||Date.now()-asked<5000)return ready;asked=Date.now();fetch(BASE+'/stan').then(function(r){return r.json();}).then(function(s){take(s);if(!ready)toast('Lektor: otwórz na telefonie '+s.adres+' i wpisz PIN '+s.pin,true);}).catch(function(){toast('Lektor: program pomocniczy nie działa');});return ready;}
 setInterval(function(){var p=player(),v=p&&p.querySelector('video')||document.querySelector('video');if(!p||!v||!p.getVideoData){return;}
  var id=(p.getVideoData()||{}).video_id;if(!id)return;if(id!==vid&&!ad(p)){job++;stop();vid=id;lastMsg='';S.started=false;}
