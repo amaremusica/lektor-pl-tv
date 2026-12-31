@@ -76,7 +76,7 @@ S.przelacz=function(){ustaw(!on);zmiana=Date.now()+8000;fetch(BASE+'/wlacz',{met
 // --- pilnowanie zmiany filmu
 var ready=false,asked=0,setKey='',mowa='';
 function take(s){ready=s.gotowy;var c=s.ustawienia&&s.ustawienia.czyta;if(c!==undefined&&Date.now()>zmiana&&!!c!==on)ustaw(!!c);var k=JSON.stringify(s.ustawienia||0);if(s.ustawienia&&k!==setKey){setKey=k;L.apply(s.ustawienia);if(run)run.refresh();
-  var a=s.ustawienia.mowi||'bez',b=s.ustawienia.kobieta||'';if(a!==mowi||b!==kobieta){mowi=a;kobieta=b;zdania.forEach(function(x){if(x.o){x.p='';x.t=x.o;}});if(voice)voice.reset();}}
+  var a=s.ustawienia.mowi||'bez',b=s.ustawienia.kobieta||'';if(a!==mowi||b!==kobieta){mowi=a;kobieta=b;zdania.forEach(function(x){if(x.o){x.p='';x.d='';x.t=x.o;}});if(voice)voice.reset();}}
  // nowy głos: nagrania pobrane na zapas starym głosem wyrzucamy
  var w=s.ustawienia&&s.ustawienia.mowa;if(w&&w!==mowa){if(mowa&&voice){voice.reset();toast('Lektor: '+s.imie);}mowa=w;}imie=s.imie||imie;}
 function check(){if(ready||Date.now()-asked<5000)return ready;asked=Date.now();fetch(BASE+'/stan').then(function(r){return r.json();}).then(function(s){take(s);if(!ready)toast('Lektor: otwórz na telefonie '+s.adres+' i wpisz PIN '+s.pin,true);}).catch(function(){toast('Lektor: program pomocniczy nie działa');});return ready;}

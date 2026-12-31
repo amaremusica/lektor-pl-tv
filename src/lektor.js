@@ -10,9 +10,17 @@ L.parseXml=function(x){var out=[],re=/<p\b([^>]*)>([\s\S]*?)<\/p>/g,m;function a
  while((m=re.exec(x))){var t=m[2].replace(/<[^>]+>/g,'').replace(/&#(\d+);/g,function(_,n){return String.fromCharCode(+n);}).replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/&#(\d+);/g,function(_,n){return String.fromCharCode(+n);});t=L.clean(t);if(t)out.push({s:at(m[1],'t'),d:at(m[1],'d'),t:t});}return out;};
 // jaka część tekstu została nieprzetłumaczona (0..1)
 L.untranslated=function(orig,tr){var o={},a=0,b=0;orig.forEach(function(x){o[x.t]=1;});tr.forEach(function(x){b+=x.t.length;if(o[x.t]&&x.t.length>12)a+=x.t.length;});return b?a/b:1;};
+// zająknięcia i dźwięki namysłu („uh”, „eee”, „to to”, „mam na myśli mam na myśli”) czytamy raz albo wcale
+var NAMYSL=/(^|[^\p{L}\d-])(?:[Uu]+[hH]+[mM]*|[Uu]+m+|[Ee]e{2,}|[Yy]y{2,}|[Hh]m{2,}|[Mm]m{2,})(?![\p{L}\d-])[,…]*/gu,POWT=/(^|[^\p{L}\d-])((?:[\p{L}]+,? ){0,3}[\p{L}]+)((?:,? |, )\2)+(?![\p{L}\d-])/giu,ZOSTAW=/^(?:ha|he|hi|ho|bla|la|na|da|no)$/i;
+L.czysc=function(t){var i=0,p;t=t.replace(NAMYSL,'$1').replace(/\s+/g,' ').replace(/ ([,.!?…])/g,'$1').replace(/([„“"(]) +/g,function(w,c,i,s){return i&&/[\p{L}\d]/u.test(s.charAt(i-1))?w:c;}).replace(/^[\s,]+/,'');
+ do{p=t;t=t.replace(POWT,function(w,a,x){
+  // „Bora Bora”, „New York New York”: nazwa, nie zająknięcie
+  if(ZOSTAW.test(x)||(w.indexOf(',')<0&&w.slice(a.length).split(' ').every(function(s){return s.charAt(0)!==s.charAt(0).toLowerCase();})))return w;return a+x;});}while(t!==p&&++i<4);
+ return t;};
+function litery(t){return t.toLowerCase().replace(/[^\p{L}\d]+/gu,' ').trim();}
 // łączy urwane wiersze w całe zdania; czas początku liczony z położenia w wierszu
 L.sentences=function(cues){var out=[],cur=null,all=cues.map(function(c){return c.t;}).join(' '),sparse=all.length>300&&(all.match(/[.!?…]/g)||[]).length<all.length/300;
- function push(){if(cur){cur.t=cur.t.replace(/\s+([.,!?…])/g,'$1').trim();if(/[\p{L}\d]/u.test(cur.t))out.push(cur);}cur=null;}
+ function push(){if(cur){cur.t=cur.t.replace(/\s+([.,!?…])/g,'$1').trim();cur.t=L.czysc(cur.t);var q=out[out.length-1];if(/[\p{L}\d]/u.test(cur.t)&&!(q&&cur.s-q.e<1.5&&litery(q.t)===litery(cur.t)))out.push(cur);}cur=null;}
  cues.forEach(function(c,i){var next=cues[i+1],d=Math.min(c.d||3,next?Math.max(0.3,next.s-c.s):c.d||3);
   if(cur&&(c.s-cur.e>1.2||(sparse&&cur.t.length>90)))push();
   if(/^[\[(♪].*[\])♪]$/.test(c.t))return;
@@ -34,12 +42,14 @@ L.start=function(video,ss,voice,log,blocked){var i=0,cur=null,vol=video.volume,w
  function set(v){want=v;video.volume=v;}
  function find(t){for(var k=0;k<ss.length;k++)if(ss[k].s>=t-0.3)return k;return ss.length;}
  function stop(){if(cur){var c=cur;cur=null;c.h.stop();}set(vol);}
- function onVol(){if(want!==null&&Math.abs(video.volume-want)<0.005)return;vol=cur&&L.duck>0.05?Math.min(1,video.volume/L.duck):video.volume;}
+ function onVol(){if(want!==null&&Math.abs(video.volume-want)<0.005)return;vol=cur&&!cur.z&&L.duck>0.05?Math.min(1,video.volume/L.duck):video.volume;}
  function tick(){var t=video.currentTime;
   if(blocked&&blocked()){if(cur)stop();wasBlocked=true;return;}
   if(wasBlocked){wasBlocked=false;last=t;i=find(t);}
   if(Math.abs(t-last)>2){stop();i=find(t);log&&log({seek:t,next:i});}last=t;
-  if(video.paused){if(cur){i=cur.i;stop();}return;}
+  if(video.paused){if(cur&&!cur.z){cur.z=true;cur.h.pauza();set(vol);}return;}
+  // po pauzie kończymy przerwane zdanie, zamiast zaczynać je od nowa
+  if(cur&&cur.z){cur.z=false;set(vol*L.duck);cur.h.dalej();}
   for(var k=i;k<Math.min(ss.length,i+4);k++)if(ss[k].s-t<30&&(!L.decyduj||L.decyduj(ss,k,video)))voice.prepare(ss[k].t);
   if(cur||i>=ss.length||t<ss[i].s)return;
   while(i<ss.length&&t-ss[i].s>L.maxLag){log&&log({skip:i});i++;}
@@ -47,8 +57,8 @@ L.start=function(video,ss,voice,log,blocked){var i=0,cur=null,vol=video.volume,w
   if(L.decyduj&&!L.decyduj(ss,i,video))return;var state=voice.state(ss[i].t);if(state==='error'){log&&log({error:i});i++;return;}if(state!=='ready')return;
   var x=ss[i],me={i:i};cur=me;var v=pace=L.pace(ss,i,t,dur,pace);i++;set(vol*L.duck);
   me.h=voice.play(x.t,v,function(){if(cur===me){cur=null;var n=ss[i];if(!n||n.s-video.currentTime>0.6)set(vol);}});
-  log&&log({say:me.i,lag:+(t-x.s).toFixed(2),speed:+v.toFixed(2),dur:+dur(x.t).toFixed(1),zn:x.t.length});}
+  log&&log({say:me.i,lag:+(t-x.s).toFixed(2),speed:+v.toFixed(2),dur:+dur(x.t).toFixed(1),zn:x.t.length,kto:x.p,hz:x.hz,w:x.w});}
  i=find(last);video.addEventListener('volumechange',onVol);timer=setInterval(tick,100);
- return{refresh:function(){pace=L.base;if(cur)set(vol*L.duck);},stop:function(){clearInterval(timer);stop();video.removeEventListener('volumechange',onVol);}};};
+ return{refresh:function(){pace=L.base;if(cur&&!cur.z)set(vol*L.duck);},stop:function(){clearInterval(timer);stop();video.removeEventListener('volumechange',onVol);}};};
 root.Lektor=L;if(typeof module!=='undefined')module.exports=L;
 })(typeof window!=='undefined'?window:globalThis);

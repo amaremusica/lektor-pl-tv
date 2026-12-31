@@ -10,9 +10,17 @@ L.parseXml=function(x){var out=[],re=/<p\b([^>]*)>([\s\S]*?)<\/p>/g,m;function a
  while((m=re.exec(x))){var t=m[2].replace(/<[^>]+>/g,'').replace(/&#(\d+);/g,function(_,n){return String.fromCharCode(+n);}).replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/&#(\d+);/g,function(_,n){return String.fromCharCode(+n);});t=L.clean(t);if(t)out.push({s:at(m[1],'t'),d:at(m[1],'d'),t:t});}return out;};
 // jaka część tekstu została nieprzetłumaczona (0..1)
 L.untranslated=function(orig,tr){var o={},a=0,b=0;orig.forEach(function(x){o[x.t]=1;});tr.forEach(function(x){b+=x.t.length;if(o[x.t]&&x.t.length>12)a+=x.t.length;});return b?a/b:1;};
+// zająknięcia i dźwięki namysłu („uh”, „eee”, „to to”, „mam na myśli mam na myśli”) czytamy raz albo wcale
+var NAMYSL=/(^|[^\p{L}\d-])(?:[Uu]+[hH]+[mM]*|[Uu]+m+|[Ee]e{2,}|[Yy]y{2,}|[Hh]m{2,}|[Mm]m{2,})(?![\p{L}\d-])[,…]*/gu,POWT=/(^|[^\p{L}\d-])((?:[\p{L}]+,? ){0,3}[\p{L}]+)((?:,? |, )\2)+(?![\p{L}\d-])/giu,ZOSTAW=/^(?:ha|he|hi|ho|bla|la|na|da|no)$/i;
+L.czysc=function(t){var i=0,p;t=t.replace(NAMYSL,'$1').replace(/\s+/g,' ').replace(/ ([,.!?…])/g,'$1').replace(/([„“"(]) +/g,function(w,c,i,s){return i&&/[\p{L}\d]/u.test(s.charAt(i-1))?w:c;}).replace(/^[\s,]+/,'');
+ do{p=t;t=t.replace(POWT,function(w,a,x){
+  // „Bora Bora”, „New York New York”: nazwa, nie zająknięcie
+  if(ZOSTAW.test(x)||(w.indexOf(',')<0&&w.slice(a.length).split(' ').every(function(s){return s.charAt(0)!==s.charAt(0).toLowerCase();})))return w;return a+x;});}while(t!==p&&++i<4);
+ return t;};
+function litery(t){return t.toLowerCase().replace(/[^\p{L}\d]+/gu,' ').trim();}
 // łączy urwane wiersze w całe zdania; czas początku liczony z położenia w wierszu
 L.sentences=function(cues){var out=[],cur=null,all=cues.map(function(c){return c.t;}).join(' '),sparse=all.length>300&&(all.match(/[.!?…]/g)||[]).length<all.length/300;
- function push(){if(cur){cur.t=cur.t.replace(/\s+([.,!?…])/g,'$1').trim();if(/[\p{L}\d]/u.test(cur.t))out.push(cur);}cur=null;}
+ function push(){if(cur){cur.t=cur.t.replace(/\s+([.,!?…])/g,'$1').trim();cur.t=L.czysc(cur.t);var q=out[out.length-1];if(/[\p{L}\d]/u.test(cur.t)&&!(q&&cur.s-q.e<1.5&&litery(q.t)===litery(cur.t)))out.push(cur);}cur=null;}
  cues.forEach(function(c,i){var next=cues[i+1],d=Math.min(c.d||3,next?Math.max(0.3,next.s-c.s):c.d||3);
   if(cur&&(c.s-cur.e>1.2||(sparse&&cur.t.length>90)))push();
   if(/^[\[(♪].*[\])♪]$/.test(c.t))return;
@@ -34,12 +42,14 @@ L.start=function(video,ss,voice,log,blocked){var i=0,cur=null,vol=video.volume,w
  function set(v){want=v;video.volume=v;}
  function find(t){for(var k=0;k<ss.length;k++)if(ss[k].s>=t-0.3)return k;return ss.length;}
  function stop(){if(cur){var c=cur;cur=null;c.h.stop();}set(vol);}
- function onVol(){if(want!==null&&Math.abs(video.volume-want)<0.005)return;vol=cur&&L.duck>0.05?Math.min(1,video.volume/L.duck):video.volume;}
+ function onVol(){if(want!==null&&Math.abs(video.volume-want)<0.005)return;vol=cur&&!cur.z&&L.duck>0.05?Math.min(1,video.volume/L.duck):video.volume;}
  function tick(){var t=video.currentTime;
   if(blocked&&blocked()){if(cur)stop();wasBlocked=true;return;}
   if(wasBlocked){wasBlocked=false;last=t;i=find(t);}
   if(Math.abs(t-last)>2){stop();i=find(t);log&&log({seek:t,next:i});}last=t;
-  if(video.paused){if(cur){i=cur.i;stop();}return;}
+  if(video.paused){if(cur&&!cur.z){cur.z=true;cur.h.pauza();set(vol);}return;}
+  // po pauzie kończymy przerwane zdanie, zamiast zaczynać je od nowa
+  if(cur&&cur.z){cur.z=false;set(vol*L.duck);cur.h.dalej();}
   for(var k=i;k<Math.min(ss.length,i+4);k++)if(ss[k].s-t<30&&(!L.decyduj||L.decyduj(ss,k,video)))voice.prepare(ss[k].t);
   if(cur||i>=ss.length||t<ss[i].s)return;
   while(i<ss.length&&t-ss[i].s>L.maxLag){log&&log({skip:i});i++;}
@@ -47,9 +57,9 @@ L.start=function(video,ss,voice,log,blocked){var i=0,cur=null,vol=video.volume,w
   if(L.decyduj&&!L.decyduj(ss,i,video))return;var state=voice.state(ss[i].t);if(state==='error'){log&&log({error:i});i++;return;}if(state!=='ready')return;
   var x=ss[i],me={i:i};cur=me;var v=pace=L.pace(ss,i,t,dur,pace);i++;set(vol*L.duck);
   me.h=voice.play(x.t,v,function(){if(cur===me){cur=null;var n=ss[i];if(!n||n.s-video.currentTime>0.6)set(vol);}});
-  log&&log({say:me.i,lag:+(t-x.s).toFixed(2),speed:+v.toFixed(2),dur:+dur(x.t).toFixed(1),zn:x.t.length});}
+  log&&log({say:me.i,lag:+(t-x.s).toFixed(2),speed:+v.toFixed(2),dur:+dur(x.t).toFixed(1),zn:x.t.length,kto:x.p,hz:x.hz,w:x.w});}
  i=find(last);video.addEventListener('volumechange',onVol);timer=setInterval(tick,100);
- return{refresh:function(){pace=L.base;if(cur)set(vol*L.duck);},stop:function(){clearInterval(timer);stop();video.removeEventListener('volumechange',onVol);}};};
+ return{refresh:function(){pace=L.base;if(cur&&!cur.z)set(vol*L.duck);},stop:function(){clearInterval(timer);stop();video.removeEventListener('volumechange',onVol);}};};
 root.Lektor=L;if(typeof module!=='undefined')module.exports=L;
 })(typeof window!=='undefined'?window:globalThis);
 /* Głos: pobiera nagrania z programu pomocniczego na telewizorze (service.js) i odtwarza je. */
@@ -72,8 +82,8 @@ root.LektorGlos=function(base,onErr){var m={},order=[];
   state:function(t){var e=m[t];return e?(e.state==='retry'?'pending':e.state):'pending';},
   duration:function(t){return m[t]&&m[t].dur||0;},
   play:function(t,speed,done){var e=m[t],a=e.audio,over=false;var tm=e.to?setInterval(function(){if(a.currentTime>=e.to){a.pause();fin();}},40):0;function fin(){if(over)return;over=true;clearInterval(tm);e.playing=false;a.onended=null;done();}
-   e.playing=true;a.currentTime=e.from||0;a.volume=root.Lektor?root.Lektor.loud:1;a.preservesPitch=true;a.playbackRate=speed;a.onended=fin;var p=a.play();if(p&&p.catch)p.catch(function(x){if(!over){onErr&&onErr('play '+x.name);fin();}});
-   return{stop:function(){over=true;clearInterval(tm);e.playing=false;a.onended=null;a.pause();}};}};};
+   e.playing=true;a.currentTime=e.from||0;a.volume=root.Lektor?root.Lektor.loud:1;a.preservesPitch=true;a.playbackRate=speed;a.onended=fin;var stoi=false;function graj(){var p=a.play();if(p&&p.catch)p.catch(function(x){if(!over&&!stoi){onErr&&onErr('play '+x.name);fin();}});}graj();
+   return{pauza:function(){stoi=true;a.pause();},dalej:function(){if(over)return;stoi=false;graj();},stop:function(){over=true;clearInterval(tm);e.playing=false;a.onended=null;a.pause();}};}};};
 })(window);
 /* Poprawki polskiego tekstu przed czytaniem: liczebniki (2 godziny -> dwie godziny) i formy rodzaju (zrobiłem -> zrobiłam). */
 (function(root){'use strict';
@@ -209,7 +219,12 @@ function cechy(m,x){var a=x.s-.1,b=x.e+.1,q=[],pok=0,i,j;for(i=0;i<m.kl.length;i
 P.kto=function(ss,k,v){var m=mojMag(v);if(!m)return null;var x=ss[k],ja,ok=[],i,j;function c(y){if(y.cm!==m){y.c=null;y.cm=m;}return y.c||(y.c=cechy(m,y));}ja=c(x);if(!ja)return null;if(!ja.n)return'?';
  for(i=0;i<ss.length&&ss[i].s<=x.s+25;i++){var y=c(ss[i]);if(y&&y.n)ok.push(y);}
  var sd=[];for(j=0;j<21;j++){var u=0,w=0;for(i=0;i<ok.length;i++)u+=ok[i].x[j]/ok.length;for(i=0;i<ok.length;i++)w+=(ok[i].x[j]-u)*(ok[i].x[j]-u)/ok.length;sd[j]=Math.sqrt(w)+(ok.length<4?.3:1e-6);}
- var a=0,b=0;ok.forEach(function(y){var d=0;for(j=0;j<21;j++)d+=Math.pow((ja.x[j]-y.x[j])/sd[j],2)*(j<3?2:1);var g=Math.exp(-d/24/.4)*Math.min(1,y.n/80)*(Math.abs(y.s-x.s)<20?2:1);a+=g*Math.max(-2.3,Math.min(3.7,y.p));b+=g;});return a/b>0?'K':'M';};
+ var a=0,b=0;ok.forEach(function(y){var d=0;for(j=0;j<21;j++)d+=Math.pow((ja.x[j]-y.x[j])/sd[j],2)*(j<3?2:1);var g=Math.exp(-d/24/.4)*Math.min(1,y.n/80)*(Math.abs(y.s-x.s)<20?2:1);a+=g*Math.max(-2.3,Math.min(3.7,y.p));b+=g;});
+ // trzymamy się osoby, która mówiła przed chwilą; do głosu kobiecego potrzeba mocniejszych dowodów niż do męskiego
+ var u2=0,w2=0,e,h,p=null;ok.forEach(function(y){if(y.s<x.s-60)return;var g=Math.min(1,y.n/80);u2+=g*Math.max(-2,Math.min(2,y.p));w2+=g;});
+ for(j=k-1;j>=0&&x.s-ss[j].e<60;j--)if(ss[j].d){p=ss[j];break;}
+ e=a/b*Math.min(1,.4+ja.n/150)+.3*(w2?u2/w2:0)-.7;if(ja.x[0]<-.32)e=-9; // poniżej 120 Hz mówi mężczyzna
+ h=!p?0:x.s-p.e<3?1:.5;x.hz=Math.round(150*Math.pow(2,ja.x[0]));x.w=+e.toFixed(1);return x.d=!p?(e>0?'K':'M'):p.d==='M'?(e>h?'K':'M'):(e<-h?'M':'K');};
 })(window);
 /* Ostrzejsze miniatury. YouTube wysyła telewizorowi obrazki 320x180 i je powiększa. Większy (1280x720) wczytujemy obok
    i podmieniamy dopiero, gdy jest gotowy; film bez większego zostaje przy swoim. */
@@ -339,7 +354,7 @@ S.przelacz=function(){ustaw(!on);zmiana=Date.now()+8000;fetch(BASE+'/wlacz',{met
 // --- pilnowanie zmiany filmu
 var ready=false,asked=0,setKey='',mowa='';
 function take(s){ready=s.gotowy;var c=s.ustawienia&&s.ustawienia.czyta;if(c!==undefined&&Date.now()>zmiana&&!!c!==on)ustaw(!!c);var k=JSON.stringify(s.ustawienia||0);if(s.ustawienia&&k!==setKey){setKey=k;L.apply(s.ustawienia);if(run)run.refresh();
-  var a=s.ustawienia.mowi||'bez',b=s.ustawienia.kobieta||'';if(a!==mowi||b!==kobieta){mowi=a;kobieta=b;zdania.forEach(function(x){if(x.o){x.p='';x.t=x.o;}});if(voice)voice.reset();}}
+  var a=s.ustawienia.mowi||'bez',b=s.ustawienia.kobieta||'';if(a!==mowi||b!==kobieta){mowi=a;kobieta=b;zdania.forEach(function(x){if(x.o){x.p='';x.d='';x.t=x.o;}});if(voice)voice.reset();}}
  // nowy głos: nagrania pobrane na zapas starym głosem wyrzucamy
  var w=s.ustawienia&&s.ustawienia.mowa;if(w&&w!==mowa){if(mowa&&voice){voice.reset();toast('Lektor: '+s.imie);}mowa=w;}imie=s.imie||imie;}
 function check(){if(ready||Date.now()-asked<5000)return ready;asked=Date.now();fetch(BASE+'/stan').then(function(r){return r.json();}).then(function(s){take(s);if(!ready)toast('Lektor: otwórz na telefonie '+s.adres+' i wpisz PIN '+s.pin,true);}).catch(function(){toast('Lektor: program pomocniczy nie działa');});return ready;}

@@ -62,5 +62,10 @@ function cechy(m,x){var a=x.s-.1,b=x.e+.1,q=[],pok=0,i,j;for(i=0;i<m.kl.length;i
 P.kto=function(ss,k,v){var m=mojMag(v);if(!m)return null;var x=ss[k],ja,ok=[],i,j;function c(y){if(y.cm!==m){y.c=null;y.cm=m;}return y.c||(y.c=cechy(m,y));}ja=c(x);if(!ja)return null;if(!ja.n)return'?';
  for(i=0;i<ss.length&&ss[i].s<=x.s+25;i++){var y=c(ss[i]);if(y&&y.n)ok.push(y);}
  var sd=[];for(j=0;j<21;j++){var u=0,w=0;for(i=0;i<ok.length;i++)u+=ok[i].x[j]/ok.length;for(i=0;i<ok.length;i++)w+=(ok[i].x[j]-u)*(ok[i].x[j]-u)/ok.length;sd[j]=Math.sqrt(w)+(ok.length<4?.3:1e-6);}
- var a=0,b=0;ok.forEach(function(y){var d=0;for(j=0;j<21;j++)d+=Math.pow((ja.x[j]-y.x[j])/sd[j],2)*(j<3?2:1);var g=Math.exp(-d/24/.4)*Math.min(1,y.n/80)*(Math.abs(y.s-x.s)<20?2:1);a+=g*Math.max(-2.3,Math.min(3.7,y.p));b+=g;});return a/b>0?'K':'M';};
+ var a=0,b=0;ok.forEach(function(y){var d=0;for(j=0;j<21;j++)d+=Math.pow((ja.x[j]-y.x[j])/sd[j],2)*(j<3?2:1);var g=Math.exp(-d/24/.4)*Math.min(1,y.n/80)*(Math.abs(y.s-x.s)<20?2:1);a+=g*Math.max(-2.3,Math.min(3.7,y.p));b+=g;});
+ // trzymamy się osoby, która mówiła przed chwilą; do głosu kobiecego potrzeba mocniejszych dowodów niż do męskiego
+ var u2=0,w2=0,e,h,p=null;ok.forEach(function(y){if(y.s<x.s-60)return;var g=Math.min(1,y.n/80);u2+=g*Math.max(-2,Math.min(2,y.p));w2+=g;});
+ for(j=k-1;j>=0&&x.s-ss[j].e<60;j--)if(ss[j].d){p=ss[j];break;}
+ e=a/b*Math.min(1,.4+ja.n/150)+.3*(w2?u2/w2:0)-.7;if(ja.x[0]<-.32)e=-9; // poniżej 120 Hz mówi mężczyzna
+ h=!p?0:x.s-p.e<3?1:.5;x.hz=Math.round(150*Math.pow(2,ja.x[0]));x.w=+e.toFixed(1);return x.d=!p?(e>0?'K':'M'):p.d==='M'?(e>h?'K':'M'):(e<-h?'M':'K');};
 })(window);
