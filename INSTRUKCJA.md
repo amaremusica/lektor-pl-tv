@@ -2,7 +2,7 @@
 
 Dodatek do TizenBrew. Uruchamia telewizyjną wersję YouTube i czyta polski tekst głosem z Home Assistant (domyślnie Marek z Home Assistant Cloud) na tle ściszonego oryginału.
 
-**Stan: wersja 0.3.9. Wersja 0.3 działa na telewizorze Samsung z 2021 roku (Tizen 6.0).**
+**Stan: wersja 0.4.0. Wersja 0.3 działa na telewizorze Samsung z 2021 roku (Tizen 6.0).**
 
 ## Jak działa
 1. Jeśli film gra z polskim dubbingiem YouTube, przełącza go na oryginalny dźwięk.
@@ -60,3 +60,7 @@ Tłumaczenie YouTube zwykle używa form męskich. Gdy mówi kobieta, dodatek zmi
 ## Liczebniki
 
 Dodatek zamienia część liczb zapisanych cyframi na słowa w odpowiedniej formie, na przykład „2 godziny” na „dwie godziny”. Liczby, których odmiany nie jest pewien, zostawia bez zmian.
+
+## Włączanie i wyłączanie lektora
+
+Lektora można włączyć i wyłączyć na trzy sposoby: przyciskiem **Lektor** w menu odtwarzacza YouTube (obok napisów), żółtym przyciskiem na pilocie albo na stronie ustawień (port 8097). Wszystkie zmieniają ten sam stan i telewizor go pamięta.

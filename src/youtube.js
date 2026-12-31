@@ -69,9 +69,13 @@ L.decyduj=!W?null:function(ss,k,v){var x=ss[k];if(x.p)return true;var r=mowi==='
  var y=ss[k-1];x.pg=r==='?'&&y&&x.s-y.e<2?y.p==='?'?y.pg:y.p:r;x.p=r;pisz(x);return true;};
 S.kto=function(){return zdania.map(function(x){return{s:x.s,e:x.e,p:x.p||'',t:x.t};});};
 setInterval(function(){if(!P)return;P.wl=!!run&&on&&mowi==='auto';if(!P.wl)return;var p=player(),v=p&&p.querySelector('video')||document.querySelector('video');if(v&&!ad(p))P.krok(v);},250);
+// --- włącznik: żółty przycisk, menu odtwarzacza i zakładka na telefonie zmieniają ten sam stan
+var zmiana=0;
+function ustaw(w){on=w;try{localStorage.setItem('lektorPL',on?'1':'0');}catch(e){}job++;stop();S.started=false;lastMsg='';toast(on?'Lektor włączony':'Lektor wyłączony');}
+S.przelacz=function(){ustaw(!on);zmiana=Date.now()+8000;fetch(BASE+'/wlacz',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({w:on?1:0})}).then(function(){zmiana=Date.now()+1500;}).catch(function(){});};
 // --- pilnowanie zmiany filmu
 var ready=false,asked=0,setKey='',mowa='';
-function take(s){ready=s.gotowy;var k=JSON.stringify(s.ustawienia||0);if(s.ustawienia&&k!==setKey){setKey=k;L.apply(s.ustawienia);if(run)run.refresh();
+function take(s){ready=s.gotowy;var c=s.ustawienia&&s.ustawienia.czyta;if(c!==undefined&&Date.now()>zmiana&&!!c!==on)ustaw(!!c);var k=JSON.stringify(s.ustawienia||0);if(s.ustawienia&&k!==setKey){setKey=k;L.apply(s.ustawienia);if(run)run.refresh();
   var a=s.ustawienia.mowi||'bez',b=s.ustawienia.kobieta||'';if(a!==mowi||b!==kobieta){mowi=a;kobieta=b;zdania.forEach(function(x){if(x.o){x.p='';x.t=x.o;}});if(voice)voice.reset();}}
  // nowy głos: nagrania pobrane na zapas starym głosem wyrzucamy
  var w=s.ustawienia&&s.ustawienia.mowa;if(w&&w!==mowa){if(mowa&&voice){voice.reset();toast('Lektor: '+s.imie);}mowa=w;}imie=s.imie||imie;}
@@ -80,8 +84,8 @@ setInterval(function(){var p=player(),v=p&&p.querySelector('video')||document.qu
  var id=(p.getVideoData()||{}).video_id;if(!id)return;if(id!==vid&&!ad(p)){job++;stop();vid=id;lastMsg='';S.started=false;}
  if(on&&!S.started&&id===vid&&!ad(p)&&!v.paused&&v.currentTime>0.2&&check()){S.started=true;begin(p,v,id,job);}},500);
 // zmiany ze strony ustawień działają od razu, także w trakcie filmu
-setInterval(function(){if(!ready)return;fetch(BASE+'/stan').then(function(r){return r.json();}).then(function(s){take(s);if(!ready){job++;stop();S.started=false;}}).catch(function(){});},3000);
-document.addEventListener('keydown',function(e){if(e.keyCode!==KEY)return;e.preventDefault();e.stopPropagation();on=!on;localStorage.setItem('lektorPL',on?'1':'0');job++;stop();S.started=false;lastMsg='';toast(on?'Lektor włączony':'Lektor wyłączony');},true);
+setInterval(function(){fetch(BASE+'/stan').then(function(r){return r.json();}).then(function(s){take(s);if(!ready){job++;stop();S.started=false;}}).catch(function(){});},3000);
+document.addEventListener('keydown',function(e){if(e.keyCode!==KEY)return;e.preventDefault();e.stopPropagation();S.przelacz();},true);
 if(P)P.log=send;
 send({start:navigator.userAgent.slice(0,160)});
 })();
