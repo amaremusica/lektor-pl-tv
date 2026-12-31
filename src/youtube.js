@@ -24,6 +24,9 @@ function capture(p,track,id,tl){var k=[id,track.languageCode,track.kind||'',tl||
 function tracks(p){var l=[];try{l=p.getOption('captions','tracklist')||[];}catch(e){}if(l.length)return l;
  try{l=p.getPlayerResponse().captions.playerCaptionsTracklistRenderer.captionTracks||[];}catch(e){l=[];}
  return l.map(function(t){return{languageCode:t.languageCode,kind:t.kind||'',vss_id:t.vssId||''};});}
+// język mowy z napisów automatycznych w opisie filmu: lista odtwarzacza na telewizorze ich nie pokazuje
+function mowaFilmu(p,id){try{var r=p.getPlayerResponse();if(r.videoDetails&&r.videoDetails.videoId!==id)return'';var a=r.captions.playerCaptionsTracklistRenderer.captionTracks.filter(function(t){return t.kind==='asr';}).map(function(t){return lang(t.languageCode);});
+ return a.length&&a.every(function(x){return x===a[0];})?a[0]:'';}catch(e){return'';}}
 function good(c){return c&&c.status===200&&c.body.length>50;}
 function stop(){if(run){run.stop();run=null;}voice=null;hide(false);}
 // --- jeden film
@@ -42,7 +45,7 @@ function begin(p,video,id,my){var before={};function mine(){return my===job&&on;
   var dub=S.dub,auto=tl.filter(function(t){return t.kind==='asr';});
   // telewizor nic nie podał: próbujemy napisów automatycznych w ciemno
   var wciemno=!tl.length;if(wciemno){send({napisy:'brak listy, próbuję automatycznych'});auto=(dub?['pl']:[]).concat(S.orig||'en').map(function(x){return{languageCode:x,kind:'asr'};});}
-  var asr=auto.filter(function(t){return lang(t.languageCode)===S.orig;})[0]||auto[0],src=S.orig||(asr&&lang(asr.languageCode))||'en';
+  var asr=auto.filter(function(t){return lang(t.languageCode)===S.orig;})[0]||auto[0],src=S.orig||(asr&&lang(asr.languageCode))||mowaFilmu(p,id)||'en';send({mowaFilmu:src});
   if(src==='pl'){toast('Lektor: film jest po polsku');throw 0;}
   var pl=tl.filter(function(t){return lang(t.languageCode)==='pl'&&t.kind!=='asr';})[0]||auto.filter(function(t){return lang(t.languageCode)==='pl';})[0],from=tl.filter(function(t){return lang(t.languageCode)===src&&t.kind!=='asr';})[0]||asr||tl[0];
   if(!from&&!pl){toast('Lektor: film nie ma napisów');throw 0;}hide(true);send({wybrane:pl?'pl '+(pl.kind||'gotowe'):lang(from.languageCode)+' '+(from.kind||'gotowe')+' -> pl'});
