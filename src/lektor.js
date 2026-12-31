@@ -59,6 +59,9 @@ L.start=function(video,ss,voice,log,blocked){var i=0,cur=null,vol=video.volume,w
   me.h=voice.play(x.t,v,function(){if(cur===me){cur=null;var n=ss[i];if(!n||n.s-video.currentTime>0.6)set(vol);}});
   log&&log({say:me.i,lag:+(t-x.s).toFixed(2),speed:+v.toFixed(2),dur:+dur(x.t).toFixed(1),zn:x.t.length,kto:x.p,hz:x.hz,w:x.w});}
  i=find(last);video.addEventListener('volumechange',onVol);timer=setInterval(tick,100);
- return{refresh:function(){pace=L.base;if(cur&&!cur.z)set(vol*L.duck);},stop:function(){clearInterval(timer);stop();video.removeEventListener('volumechange',onVol);}};};
+ // podmiana zdań w trakcie filmu; te na najbliższe sekundy zostają, bo ich nagrania są już gotowe
+ function zmien(n){var t=video.currentTime,z=[],k,a,b;for(k=i;k<ss.length&&ss[k].s<t+6;k++)z.push(ss[k]);b=z.length?z[z.length-1].e:i>0?ss[i-1].e:0;a=z.length?z[0].s:b;
+  var p=n.filter(function(x){return x.s<a-0.3&&z.indexOf(x)<0;}),d=n.filter(function(x){return x.s>=b-0.3&&x.s>=a-0.3&&z.indexOf(x)<0&&p.indexOf(x)<0;});ss.length=0;p.concat(z,d).forEach(function(x){ss.push(x);});i=p.length;}
+ return{zmien:zmien,refresh:function(){pace=L.base;if(cur&&!cur.z)set(vol*L.duck);},stop:function(){clearInterval(timer);stop();video.removeEventListener('volumechange',onVol);}};};
 root.Lektor=L;if(typeof module!=='undefined')module.exports=L;
 })(typeof window!=='undefined'?window:globalThis);
