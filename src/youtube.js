@@ -63,14 +63,14 @@ function begin(p,video,id,my){var before={},ang=null;function mine(){return my==
   if(lep)tlumacz(video,(p.getVideoData()||{}).title||'',L.sentences(ang),ss);
  }).catch(function(e){if(e!==0){send({wyjatek:String(e&&e.message||e)});end('Lektor: błąd, szczegóły w zapisie');}});}
 // tekst do czytania: nasze miary (gdy włączone), potem liczebniki
-function przygotuj(ss){var a=ss.map(function(x){return x.r||'';}),c=miary&&M?M.cechy(yt.concat(ds).map(function(x){return x.r||'';})):null;if(c)a=a.map(function(t){try{return M.przelicz(t,c);}catch(e){return t;}});ss.forEach(function(x,i){x.o=x.t=W?W.liczby(a[i]):a[i];x.p='';x.d='';});}
+function przygotuj(ss){var a=ss.map(function(x){return x.r||'';}),c=miary&&M?M.cechy(yt.concat(ds).map(function(x){return x.r||'';})):null;if(c)a=a.map(function(t){try{return M.przelicz(t,c);}catch(e){return t;}});ss.forEach(function(x,i){x.o=W?W.liczby(a[i]):a[i];x.t=W?W.wymowa(x.o):x.o;x.p='';x.d='';});}
 // lepsze tłumaczenie z domowego serwera; przy każdym kłopocie zostaje tekst YouTube
 function tlumacz(video,tytul,zd,ss){var raz=false,r=run;ds=zd;zd.forEach(function(x){x.r=undefined;});
  stopDs=T.start({tytul:tytul,zd:zd,video:video,log:send,pytaj:function(o){return fetch(BASE+'/tlumacz',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(o)}).then(function(a){return a.text().then(function(b){var x=null;try{x=JSON.parse(b);}catch(e){}return{status:a.status,x:x};});});},
   nowe:function(n){if(run!==r)return;var t=video.currentTime,z=[];n.forEach(function(k){var x=zd[k];if(x.r!==undefined&&x.s<t+6&&x.e>t-10)return;x.r=L.czysc(x.nowy.replace(/(^|\n)\s*[-–—]\s*/g,'$1').replace(/\s+/g,' ').trim());z.push(x);});przygotuj(z);r.zmien(T.zloz(yt,zd));if(!raz){raz=true;send({tlumacz:'pierwsze zdania',film:Math.round(t)});toast('Lektor: '+imie+', naturalne tłumaczenie');}},
   koniec:function(b){send({tlumacz:'przerwane',powod:b||'serwer nie odpowiada'});if(b||!ss.length)toast(ss.length?'Lektor: czytam tłumaczenie YouTube ('+b+')':'Lektor: nie ma polskiego tekstu');}});}
 // --- kto mówi: formy żeńskie i osobny głos dla kobiet. Znak \u0001 na początku tekstu oznacza głos kobiecy
-function pisz(x){var k=x.p==='K'||x.p==='?'&&x.pg==='K',t=k?W.zenskie(x.o):x.p==='M'?W.meskie(x.o):x.o;x.t=(kobieta&&k?'\u0001':'')+t;}
+function pisz(x){var k=x.p==='K'||x.p==='?'&&x.pg==='K',t=k?W.zenskie(x.o):x.p==='M'?W.meskie(x.o):x.o;x.t=(kobieta&&k?'\u0001':'')+W.wymowa(t);}
 L.decyduj=!W?null:function(ss,k,v){var x=ss[k];if(x.p)return true;var r=mowi==='kobieta'?'K':mowi==='mezczyzna'?'M':'?';
  if(mowi==='auto'&&P&&P.dziala()){try{r=P.kto(ss,k,v);}catch(e){r='?';}if(!r){if(x.s-v.currentTime>8)return false;r='?';}}
  // gdy głosu jest za mało, zdanie dostaje głos i formy zdania tuż przed nim

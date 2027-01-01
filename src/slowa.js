@@ -65,6 +65,9 @@ function meskie(t){var a=t.split(/([\p{L}]+)/u),i,j,m,zm={};
  return a.join('');}
 function mesl(r){return mes(r).replace(/og$/i,'óg').replace(/(ni|w|pl|gni)os$/i,'$1ós').replace(/wioz$/i,'wióz').replace(/(pr)os$/i,'$1os');}
 function mes(r){var m=/^(.*)sz$/i.exec(r);if(m)return m[1].replace(/^(w|z|od|pod|roz|ob|nad)e$/i,'$1')+(m[1]?'szed':r.charAt(0)==='S'?'Szed':'szed');return r.replace(/ę$/,'ą');}
-root.LektorSlowa={liczby:liczby,zenskie:zenskie,meskie:meskie};
+// --- „r” i „z” czytane osobno: zamar-zła, mar-znąć, Tar-zan. Głosy Google mylą je z „rz” jak w „morze”. Marzyć, mierzyć i tarzać się zostają
+var RZ1=/(mar|mier)(?=z[nłl])/giu,RZ2=/((?:^|[^\p{L}])(?:przeciw)?(?:za|od|prze|wy|przy|ob|roz)mar)(?=za)/giu,RZ3=/(mier)(?=zi)/giu,RZ4=/((?:^|[^\p{L}])Tar)(?=zan(?:a|em|owi|y|ów|ami|om)?(?!\p{L}))/gu,RZ5=/((?:^|[^\p{L}])er)(?=zac)/giu;
+function wymowa(t){return/rz/i.test(t)?t.replace(RZ1,'$1-').replace(RZ2,'$1-').replace(RZ3,'$1-').replace(RZ4,'$1-').replace(RZ5,'$1-'):t;}
+root.LektorSlowa={wymowa:wymowa,liczby:liczby,zenskie:zenskie,meskie:meskie};
 if(typeof module!=='undefined')module.exports=root.LektorSlowa;
 })(typeof window!=='undefined'?window:this);

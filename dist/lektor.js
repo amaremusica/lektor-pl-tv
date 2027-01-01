@@ -155,7 +155,10 @@ function meskie(t){var a=t.split(/([\p{L}]+)/u),i,j,m,zm={};
  return a.join('');}
 function mesl(r){return mes(r).replace(/og$/i,'óg').replace(/(ni|w|pl|gni)os$/i,'$1ós').replace(/wioz$/i,'wióz').replace(/(pr)os$/i,'$1os');}
 function mes(r){var m=/^(.*)sz$/i.exec(r);if(m)return m[1].replace(/^(w|z|od|pod|roz|ob|nad)e$/i,'$1')+(m[1]?'szed':r.charAt(0)==='S'?'Szed':'szed');return r.replace(/ę$/,'ą');}
-root.LektorSlowa={liczby:liczby,zenskie:zenskie,meskie:meskie};
+// --- „r” i „z” czytane osobno: zamar-zła, mar-znąć, Tar-zan. Głosy Google mylą je z „rz” jak w „morze”. Marzyć, mierzyć i tarzać się zostają
+var RZ1=/(mar|mier)(?=z[nłl])/giu,RZ2=/((?:^|[^\p{L}])(?:przeciw)?(?:za|od|prze|wy|przy|ob|roz)mar)(?=za)/giu,RZ3=/(mier)(?=zi)/giu,RZ4=/((?:^|[^\p{L}])Tar)(?=zan(?:a|em|owi|y|ów|ami|om)?(?!\p{L}))/gu,RZ5=/((?:^|[^\p{L}])er)(?=zac)/giu;
+function wymowa(t){return/rz/i.test(t)?t.replace(RZ1,'$1-').replace(RZ2,'$1-').replace(RZ3,'$1-').replace(RZ4,'$1-').replace(RZ5,'$1-'):t;}
+root.LektorSlowa={wymowa:wymowa,liczby:liczby,zenskie:zenskie,meskie:meskie};
 if(typeof module!=='undefined')module.exports=root.LektorSlowa;
 })(typeof window!=='undefined'?window:this);
 /* Miary amerykańskie na nasze: 6 stóp -> 1,8 metra, 350 stopni Fahrenheita -> 175 stopni Celsjusza. Działa na polskim tekście przed czytaniem. */
@@ -485,14 +488,14 @@ function begin(p,video,id,my){var before={},ang=null;function mine(){return my==
   if(lep)tlumacz(video,(p.getVideoData()||{}).title||'',L.sentences(ang),ss);
  }).catch(function(e){if(e!==0){send({wyjatek:String(e&&e.message||e)});end('Lektor: błąd, szczegóły w zapisie');}});}
 // tekst do czytania: nasze miary (gdy włączone), potem liczebniki
-function przygotuj(ss){var a=ss.map(function(x){return x.r||'';}),c=miary&&M?M.cechy(yt.concat(ds).map(function(x){return x.r||'';})):null;if(c)a=a.map(function(t){try{return M.przelicz(t,c);}catch(e){return t;}});ss.forEach(function(x,i){x.o=x.t=W?W.liczby(a[i]):a[i];x.p='';x.d='';});}
+function przygotuj(ss){var a=ss.map(function(x){return x.r||'';}),c=miary&&M?M.cechy(yt.concat(ds).map(function(x){return x.r||'';})):null;if(c)a=a.map(function(t){try{return M.przelicz(t,c);}catch(e){return t;}});ss.forEach(function(x,i){x.o=W?W.liczby(a[i]):a[i];x.t=W?W.wymowa(x.o):x.o;x.p='';x.d='';});}
 // lepsze tłumaczenie z domowego serwera; przy każdym kłopocie zostaje tekst YouTube
 function tlumacz(video,tytul,zd,ss){var raz=false,r=run;ds=zd;zd.forEach(function(x){x.r=undefined;});
  stopDs=T.start({tytul:tytul,zd:zd,video:video,log:send,pytaj:function(o){return fetch(BASE+'/tlumacz',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(o)}).then(function(a){return a.text().then(function(b){var x=null;try{x=JSON.parse(b);}catch(e){}return{status:a.status,x:x};});});},
   nowe:function(n){if(run!==r)return;var t=video.currentTime,z=[];n.forEach(function(k){var x=zd[k];if(x.r!==undefined&&x.s<t+6&&x.e>t-10)return;x.r=L.czysc(x.nowy.replace(/(^|\n)\s*[-–—]\s*/g,'$1').replace(/\s+/g,' ').trim());z.push(x);});przygotuj(z);r.zmien(T.zloz(yt,zd));if(!raz){raz=true;send({tlumacz:'pierwsze zdania',film:Math.round(t)});toast('Lektor: '+imie+', naturalne tłumaczenie');}},
   koniec:function(b){send({tlumacz:'przerwane',powod:b||'serwer nie odpowiada'});if(b||!ss.length)toast(ss.length?'Lektor: czytam tłumaczenie YouTube ('+b+')':'Lektor: nie ma polskiego tekstu');}});}
 // --- kto mówi: formy żeńskie i osobny głos dla kobiet. Znak \u0001 na początku tekstu oznacza głos kobiecy
-function pisz(x){var k=x.p==='K'||x.p==='?'&&x.pg==='K',t=k?W.zenskie(x.o):x.p==='M'?W.meskie(x.o):x.o;x.t=(kobieta&&k?'\u0001':'')+t;}
+function pisz(x){var k=x.p==='K'||x.p==='?'&&x.pg==='K',t=k?W.zenskie(x.o):x.p==='M'?W.meskie(x.o):x.o;x.t=(kobieta&&k?'\u0001':'')+W.wymowa(t);}
 L.decyduj=!W?null:function(ss,k,v){var x=ss[k];if(x.p)return true;var r=mowi==='kobieta'?'K':mowi==='mezczyzna'?'M':'?';
  if(mowi==='auto'&&P&&P.dziala()){try{r=P.kto(ss,k,v);}catch(e){r='?';}if(!r){if(x.s-v.currentTime>8)return false;r='?';}}
  // gdy głosu jest za mało, zdanie dostaje głos i formy zdania tuż przed nim
